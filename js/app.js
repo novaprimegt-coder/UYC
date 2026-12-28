@@ -1,7 +1,7 @@
 /* UYC 5.2.0 · Controles alineados, información sin duplicados y enlaces TaskFlow confirmados. */
 (function(){
 "use strict";
-const records=Array.isArray(window.UYC_RECORDS)?window.UYC_RECORDS:[];
+let records=window.UYC_EDITOR?window.UYC_EDITOR.records():(Array.isArray(window.UYC_RECORDS)?window.UYC_RECORDS:[]);
 const $=(q,context=document)=>context.querySelector(q);
 const esc=s=>String(s===null||s===undefined?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -89,18 +89,18 @@ function directory(){
  return '<section class="directory-view">'
  +'<header class="directory-header"><div><span class="eyebrow">UYC / CATÁLOGO GENERAL</span>'
  +'<h1>Tu archivo de <em>empresas.</em></h1>'
- +'<p>Selecciona una marca para consultar su ficha, sus logos y sus enlaces oficiales.</p></div>'
- +'<div class="directory-counter"><strong>'+String(records.length).padStart(2,"0")+'</strong><span>'+(records.length===1?"Empresa registrada":"Empresas registradas")+'</span></div></header>'
+ +'<p>Selecciona una marca para consultar o editar su información, sus logos y sus enlaces oficiales.</p></div>'
+ +'<div class="directory-tools">'+btn("＋ Nueva empresa","company-new","primary")+'<div class="directory-counter"><strong>'+String(records.length).padStart(2,"0")+'</strong><span>'+(records.length===1?"Empresa registrada":"Empresas registradas")+'</span></div></div></header>'
  +'<div id="directoryList" class="directory-heading"><div><strong>Empresas registradas</strong><small>Información organizada por empresa</small></div><span>'+list.length+' '+(list.length===1?"resultado":"resultados")+'</span></div>'
  +(list.length?'<div class="company-list">'+list.map(directoryItem).join("")+'</div>':'<div class="empty"><strong>No se encontraron empresas</strong>Prueba con otro nombre o categoría.</div>')
- +'<div class="directory-bottom"><span aria-hidden="true">✦</span><p>UYC solo muestra información oficial. Para actualizar datos empresariales se modifica el código, no la página.</p></div>'
+ +'<div class="directory-bottom"><span aria-hidden="true">✦</span><p>Puedes añadir, editar y eliminar empresas. Los cambios manuales se guardan en este navegador.</p></div>'
  +'</section>';
 }
 function companyHeading(r){
  const parts=[["ficha","Ficha","▤"],["imagenes","Logos","▧"],["redes","Redes","◎"],["enlaces","Enlaces","↗"],["claves","Claves","◇"]];
  return '<section class="company-header"><button class="crumb" type="button" data-menu-home>← Todas las empresas</button>'
  +'<div class="company-banner"><div class="company-banner-main">'+logo(r)+'<div><span class="company-overline">'+esc(r.categoria||"Empresa o marca")+'</span><h1>'+esc(r.nombre)+'</h1><p>'+esc(r.tipo||"Registro UYC")+'</p>'+(r.empresa_matriz?'<p class="parent-affiliation">Pertenece a <strong>'+esc(r.empresa_matriz)+'</strong></p>':"")+'</div></div>'
- +'<div class="company-banner-status">'+status(r.estado)+'</div></div>'
+ +'<div class="company-banner-status">'+status(r.estado)+'<div class="uyc-company-actions">'+btn("Editar información","company-edit","primary")+btn("Eliminar empresa","company-delete","uyc-danger")+'</div></div></div>'
  +'<nav class="company-shortcuts" aria-label="Información de '+esc(r.nombre)+'">'
  +parts.map(([key,title,symbol])=>'<button type="button" data-tab="'+key+'" class="shortcut '+(tab===key?"active":"")+'" aria-current="'+(tab===key?"page":"false")+'"><span class="shortcut-icon" aria-hidden="true">'+symbol+'</span><span>'+title+'</span></button>').join("")
  +'</nav></section>';
@@ -111,6 +111,7 @@ function profile(r){
  const extras=[["Descripción completa",r.descripcion],["Propósito",r.proposito],["Objetivo general",r.objetivo]];
  const values=card("Valores institucionales",'<div class="taglist">'+(r.valores||[]).map(v=>'<span class="tag">'+esc(v)+'</span>').join("")+'</div>',(r.valores||[]).join(", "));
  const businessRows=[
+  ["Nombre corto",r.nombre_corto],
   ["Estado empresarial",r.estado],
   ["Actividad principal",r.actividad_principal],
   ["Empresa matriz",r.empresa_matriz],
@@ -119,7 +120,7 @@ function profile(r){
   ["Fecha de lanzamiento",r.fecha_lanzamiento],
   ["Eslogan",r.eslogan]
  ].filter(([,value])=>value);
- const business=businessRows.length&&(r.actividad_principal||r.razon_social||r.fecha_creacion||r.fecha_lanzamiento||r.eslogan)
+ const business=businessRows.length&&(r.actividad_principal||r.razon_social||r.fecha_creacion||r.fecha_lanzamiento||r.eslogan||r.nombre_corto)
   ?card("Datos empresariales",businessRows.map(([label,value])=>field(label,value)).join(""))
   :"";
  const app=r.aplicacion?card("Información de la aplicación",
@@ -139,7 +140,10 @@ function profile(r){
  +'<details class="detail-group"><summary><span><strong>Información complementaria</strong><small>Datos empresariales, descripción, propósito, objetivos, valores y aplicación</small></span><span class="detail-toggle"><span class="detail-toggle-label"><span class="when-closed">Ver más</span><span class="when-open">Ocultar</span></span><span class="detail-expand" aria-hidden="true"></span></span></summary>'
  +'<div class="detail-group-body"><div class="grid-two">'
  +extras.map(([label,body])=>card(label,'<div class="copy-text">'+textBlock(body)+'</div>',body)).join("")
- +business+values+(app||"")+'</div></div></details></div>';
+ +business+values+(app||"")
+ +(r.servicios?.length?card("Servicios",'<div class="copy-text">'+r.servicios.map(x=>'<p>'+esc(x)+'</p>').join("")+'</div>'):"")
+ +(r.informacion_adicional?.length?card("Información adicional",r.informacion_adicional.map(x=>field(x.nombre||"Información",x.valor,true)).join("")):"")
+ +'</div></div></details></div>';
 }
 function social(r){
  const items=r.redes||[],mainUser=r.contacto?.usuario||"",mainEmail=r.contacto?.correo||"";
@@ -167,12 +171,12 @@ function social(r){
     +field("Verificación en dos pasos",a.dos_pasos||"PENDIENTE")
     +'</div><div class="social-actions"><span class="social-action-spacer" aria-hidden="true"></span>'+external("Abrir "+a.plataforma,a.url,"primary")+'</div></article>';
   }).join("")+'</div>'
-  :'<div class="empty"><strong>Sin redes registradas</strong>Las nuevas cuentas se incorporan desde el código de UYC.</div>');
+  :'<div class="empty"><strong>Sin redes registradas</strong>Puedes añadir cuentas mediante «Editar información».</div>');
 }
 function repoCard(kind,obj){
  const badge=kind==="sistema"?"01 · REPOSITORIO DEL SISTEMA":"02 · REPOSITORIO DE PRESENTACIÓN";
  const label=kind==="sistema"?"Sistema o programa":"Página demostrativa o informativa";
- if(!obj||!obj.url)return '<div class="surface pad repo-card"><span class="repo-badge">'+badge+'</span><h3>'+label+'</h3><p>Pendiente de registrar en el código de UYC.</p></div>';
+ if(!obj||!obj.url)return '<div class="surface pad repo-card"><span class="repo-badge">'+badge+'</span><h3>'+label+'</h3><p>Pendiente de registrar mediante «Editar información».</p></div>';
  const site=obj.pagina?field("Página de presentación",obj.pagina,true):"";
  const spec=obj.version?field("Versión",obj.version):"";
  const date=obj.actualizacion?field("Última actualización",obj.actualizacion):"";
@@ -247,7 +251,7 @@ async function unseal(master){
 }
 function vault(r){
  const hasCrypto=!!crypto?.subtle;
- const hdr='<div class="vault-hero"><span class="vault-symbol">♙</span><div><h2>Claves generales de '+esc(r.nombre)+'</h2><p>Única sección editable. Los datos se cifran en este navegador y nunca se incluyen en GitHub.</p></div></div>';
+ const hdr='<div class="vault-hero"><span class="vault-symbol">♙</span><div><h2>Claves generales de '+esc(r.nombre)+'</h2><p>Las contraseñas se editan por separado. Los datos se cifran en este navegador y nunca se incluyen en GitHub.</p></div></div>';
  if(!hasCrypto)return heading("Contraseñas protegidas")+hdr+'<p class="notice">Este navegador no permite almacenar contraseñas cifradas. Abre la página mediante HTTPS con un navegador compatible.</p>';
  const intro=heading("Caja fuerte local","Solo dos campos: contraseña del correo principal y contraseña compartida de redes sociales.");
  if(!vaultValues)return intro+hdr+'<section class="surface pad" style="margin-top:16px"><h3>'+(hasVault()?"Caja fuerte bloqueada":"Caja fuerte sin configurar")+'</h3><p class="under">'+(hasVault()?"Introduce tu clave maestra para consultar las contraseñas guardadas.":"Crea una clave maestra para guardar las contraseñas de forma cifrada únicamente en este dispositivo.")+'</p><div class="btn-row">'+btn(hasVault()?"Desbloquear":"Crear caja fuerte","vault-start","primary")+'</div></section>'
@@ -277,12 +281,14 @@ function editForm(){
  +'<div class="btn-row"><button class="btn primary" type="submit">Actualizar cifrado</button>'+btn("Cancelar","modal-close")+'</div></form>';
 }
 function showModal(content,wide=false){
+ $("#modalBox").classList.remove("uyc-edit-modal");
  $("#modalBox").classList.toggle("wide",wide);
  $("#modalBody").innerHTML=content;
  $("#modalCover").hidden=false;
  document.body.style.overflow="hidden";
 }
 function hideModal(){
+ $("#modalBox").classList.remove("uyc-edit-modal");
  $("#modalCover").hidden=true;
  $("#modalBody").innerHTML="";
  document.body.style.overflow="";
@@ -435,6 +441,22 @@ document.addEventListener("click",async event=>{
  if(secretCopy){const value=vaultValues?.[secretCopy.dataset.secretCopy];value?writeText(value):toast("Contraseña no registrada");return}
  const action=el.closest("[data-action]");if(!action)return;
  switch(action.dataset.action){
+ case "company-new":
+ case "company-edit":{
+  if(!window.UYC_EDITOR){toast("El editor no está disponible. Recarga la página.");return}
+  const original=action.dataset.action==="company-edit"?current():null;
+  if(action.dataset.action==="company-edit"&&!original)return;
+  closeSiteMenu();showModal("",true);$("#modalBox").classList.add("uyc-edit-modal");
+  $("#modalBody").append(window.UYC_EDITOR.form(original,result=>{
+   records=result.records;hideModal();openCompany(result.id);toast("Información guardada en este navegador");
+  },hideModal));
+  $("#modalBody input")?.focus();break;
+ }
+ case "company-delete":{
+  const r=current();if(!r||!window.UYC_EDITOR)return;
+  if(!confirm("¿Eliminar «"+r.nombre+"» de UYC en este navegador? Sus datos desaparecerán de tu directorio local. La caja fuerte cifrada no se borrará."))return;
+  try{records=window.UYC_EDITOR.remove(r.id);goHome();toast("Empresa eliminada del directorio local")}catch(e){toast(e.message)}break;
+ }
  case "scroll-directory":$("#directoryList")?.scrollIntoView({behavior:"smooth",block:"start"});break;
  case "vault-start":if(!crypto?.subtle){toast("Cifrado no disponible");return}showModal(vaultForm(!hasVault()));break;
  case "vault-edit":if(vaultValues)showModal(editForm());break;
@@ -458,12 +480,13 @@ menuToggle.addEventListener("click",()=>setMenuOpen(!drawerOpen));
 menuClose.addEventListener("click",closeSiteMenu);
 menuBackdrop.addEventListener("click",closeSiteMenu);
 window.addEventListener?.("resize",syncNavigation);
+window.addEventListener("storage", e=>{if(e.key==="uyc:records:manual:v1"||e.key===null){records=window.UYC_EDITOR.records();if(selectedId&&!current())goHome();else render()}});
 search.addEventListener("input",e=>{filter=e.target.value;selectedId=null;vaultValues=null;tab="ficha";render()});
 $("#closeModal").addEventListener("click",hideModal);
 $("#modalCover").addEventListener("click",e=>{if(e.target.id==="modalCover")hideModal()});
 document.addEventListener("keydown",e=>{
  if(e.key==="Escape"){hideModal();closeSiteMenu();}
- else if(tab==="imagenes"&&current()&&["ArrowLeft","ArrowRight"].includes(e.key)&&!e.target.closest("input,textarea")){
+ else if(tab==="imagenes"&&current()&&["ArrowLeft","ArrowRight"].includes(e.key)&&!e.target.closest("input,textarea,select")&&$("#modalCover").hidden){
   const n=allAssets(current()).length;if(!n)return;
   imageIndex=(imageIndex+(e.key==="ArrowRight"?1:-1)+n)%n;render();
  }
