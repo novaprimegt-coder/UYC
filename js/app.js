@@ -1,7 +1,7 @@
-/* UYC 6.0.0 · Directorio visual y fichas adaptables. */
+/* UYC 7.0.0 · Directorio visual y fichas adaptables. */
 (function(){
 "use strict";
-const store=window.UYC_STORE,editor=window.UYC_EDITOR;
+const store=window.UYC_STORE,editor=window.UYC_EDITOR,cloud=window.UYC_GITHUB;
 let records=[],prefs={},page="home",arranging=false,ready=false;
 const darkQuery=window.matchMedia("(prefers-color-scheme:dark)");
 const $=(q,context=document)=>context.querySelector(q);
@@ -23,6 +23,7 @@ function current(){return records.find(r=>r.id===selectedId)||null}
 function textBlock(v){return esc(v||"PENDIENTE").replace(/\n/g,"<br>")}
 // Iconos locales, sin fuentes ni dependencias externas.
 const glyphs={
+ cloud:'<path d="M6 17a5 5 0 0 1-.5-9.97 7 7 0 0 1 13.32 2.06A4 4 0 0 1 19 17h-1"/><path d="M12 21V11m-4 4 4-4 4 4"/>',
  agenda:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/>',
  palette:'<path d="M20 15a3 3 0 0 0 2-3 10 10 0 1 0-10 10 2 2 0 0 0 2-3c-1-3 1-4 3-4z"/><circle cx="7" cy="12" r=".8"/><circle cx="10" cy="7" r=".8"/><circle cx="16" cy="8" r=".8"/>',
  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.3M3 12h.3M3 18h.3"/>',
@@ -64,7 +65,7 @@ const glyphs={
  search:'<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>'
 };
 function icon(name){return glyphs[name]?'<svg aria-hidden="true" class="icon" viewBox="0 0 24 24">'+glyphs[name]+'</svg>':""}
-const actionIcons={backup:"backup",personalize:"palette",export:"download",import:"upload",manage:"imagenes",order:"order","company-new":"plus","company-edit":"edit","company-delete":"trash","vault-start":"claves","vault-edit":"edit","vault-lock":"claves","vault-delete":"trash"};
+const actionIcons={github:"cloud",sync:"cloud",backup:"backup",personalize:"palette",export:"download",import:"upload",manage:"imagenes",order:"order","company-new":"plus","company-edit":"edit","company-delete":"trash","vault-start":"claves","vault-edit":"edit","vault-lock":"claves","vault-delete":"trash"};
 function btn(label,action,style=""){return '<button class="btn '+style+'" type="button" data-action="'+esc(action)+'"'+(action==="company-delete"?' title="'+esc(label)+'"':'')+'>'+icon(actionIcons[action])+'<span>'+esc(label)+'</span></button>'}
 function external(label,link,style=""){
  const url=validUrl(link);
@@ -118,7 +119,7 @@ const covers=new Map([
 
 function cover(r,index){
  const art=store.selected(r,"portada");
- if(!art)return '<span class="cover-monogram" aria-hidden="true">'+initials(r)+'</span>';
+ if(!art)return '<span class="cover-monogram" data-brand="'+esc(r.id)+'" aria-hidden="true">'+initials(r)+'</span>';
  const preview=esc(art.thumb||art.src),source=esc(covers.get(art.src)||art.src);
  const loading=index<2?'loading="eager"':'loading="lazy"';
  return '<img class="cover-thumb" '+loading+' alt="" src="'+preview+'">'
@@ -133,29 +134,34 @@ function directoryItem(r,index){
  iconBtn("Editar "+r.nombre,"edit",'data-edit="general" data-id="'+id+'"',"quick-edit");
  return '<article class="company-row"><div class="cover-frame">'
  +'<button class="company-cover" data-open="'+id+'" type="button" aria-label="Abrir ficha de '+name+'">'+cover(r,index)+'</button>'+controls+'</div>'
- +'<div class="card-content"><div class="company-row-copy"><div class="company-row-title"><h2>'+name+'</h2>'+status(r.estado)+'</div>'
- +'<p>'+esc(r.categoria||r.tipo||"Empresa")+'</p></div>'
+ +'<div class="card-content"><div class="company-row-copy"><div class="company-row-title"><h2>'+name+'</h2>'+(r.estado?status(r.estado):'')+'</div>'
+ +'<p>'+esc(r.actividad_principal||r.categoria||r.tipo||"Empresa")+'</p></div>'
  +'<div class="company-row-actions"><div class="company-row-metrics">'
  +jump(r,"imagenes","imagenes",allAssets(r).length,"logo","logos")+jump(r,"redes","redes",(r.redes||[]).length,"red","redes")+'</div>'
  +'<button class="open-company" data-open="'+id+'" type="button">Abrir empresa'+icon("arrow")+'</button></div></div></article>';
 }
 function directory(){
- const list=records.filter(r=>norm([r.nombre,r.nombre_corto,r.codigo,r.tipo,r.categoria,r.estado,r.descripcion,r.empresa_matriz,r.contacto?.usuario,r.contacto?.correo].join(" ")).includes(norm(filter.trim())));
+ const list=records.filter(r=>norm([r.nombre,r.nombre_corto,r.codigo,r.tipo,r.categoria,r.estado,r.descripcion,r.empresa_matriz,r.direccion_general,r.estructura_empresarial,r.actividad_principal,r.contacto?.usuario,r.contacto?.correo].join(" ")).includes(norm(filter.trim())));
+ const director=list.length&&list.every(r=>r.direccion_general===list[0].direccion_general)?list[0].direccion_general:null;
  const mode=prefs.view==="list"?"list":"grid";
  const buttons='<div class="view-toolbar">'+(records.length>1&&!filter?btn(arranging?"Listo":"Ordenar","order","small "+(arranging?"primary":"")):"")
  +'<div class="view-switch">'+["grid","list"].map(x=>iconBtn(x==="grid"?"Ver tarjetas":"Ver lista",x==="grid"?"directory":"list",'data-view="'+x+'" aria-pressed="'+(mode===x)+'"')).join("")+'</div></div>';
  return '<section class="directory-view"><header class="directory-header"><div><span class="eyebrow">'+icon("directory")+esc(prefs.eyebrow||"Directorio")+'</span>'
  +'<h1>'+esc(prefs.title||"Mis empresas")+' <span class="directory-counter">'+list.length+'</span></h1></div>'+buttons+'</header>'
+ +(director?'<div class="directory-director">Dirección general <strong>'+esc(director)+'</strong></div>':'')
  +'<div id="directoryList">'+(list.length?'<div class="company-list '+(mode==="list"?"list-mode":"")+'">'+list.map(directoryItem).join("")+'</div>':
  '<div class="empty">'+icon(filter?"search":"company")+'<strong>'+(filter?'No se encontraron empresas':'Aún no hay empresas')+'</strong>'+(filter?'Prueba con otro nombre o categoría.':btn("Nueva empresa","company-new","primary"))+'</div>')+'</div>'
- +'<p class="mobile-storage">'+icon("device")+'Los cambios se guardan solo en este navegador.</p></section>';
+ +'</section>';
 }
 function companyHeading(r){
  const image=store.selected(r,"portada");
  return '<section class="company-header"><div class="company-banner">'
  +(image?'<div class="profile-art" aria-hidden="true">'+cover(r,0)+'</div>':'')
- +'<div class="company-banner-main">'+logo(r)+'<div class="company-identity"><div class="company-title"><h1>'+esc(r.nombre)+'</h1>'+status(r.estado)+'</div>'
- +'<p>'+esc(r.tipo||r.categoria||"Empresa")+'</p>'+(r.empresa_matriz?'<p class="parent-affiliation">'+icon("company")+esc(r.empresa_matriz)+'</p>':"")+'</div></div>'
+ +'<div class="company-banner-main">'+logo(r)+'<div class="company-identity"><div class="company-title"><h1>'+esc(r.nombre)+'</h1>'+(r.estado?status(r.estado):'')+'</div>'
+ +'<p>'+esc(r.actividad_principal||r.tipo||r.categoria||"Empresa")+'</p>'
+ +(r.estructura_empresarial?'<p class="parent-affiliation">'+icon("company")+esc(r.estructura_empresarial)+'</p>':"")
+ +(r.direccion_general?'<p class="company-director">Dirección general · '+esc(r.direccion_general)+'</p>':"")
+ +(r.empresa_matriz?'<p class="parent-affiliation">'+icon("company")+esc(r.empresa_matriz)+'</p>':"")+'</div></div>'
  +'<div class="uyc-company-actions">'+btn("Editar información","company-edit","primary")+btn("Eliminar empresa","company-delete","uyc-danger")+'</div></div>'
  +'<nav class="company-shortcuts" aria-label="Información de '+esc(r.nombre)+'">'
  +Object.keys(editor.tabNames).map(key=>'<button type="button" data-tab="'+key+'" class="shortcut '+(tab===key?"active":"")+'" aria-current="'+(tab===key?"page":"false")+'">'+icon(key)+'<span>'+esc(labelFor(key))+'</span></button>').join("")
@@ -382,7 +388,7 @@ function openEditor(original,options={}){
     if(options.section==="media"&&current())tab="imagenes";
     render();
    }
-   toast("Cambios guardados en este dispositivo");
+   toast(cloud.state().connected?"Guardado en el dispositivo · Pendiente de sincronizar":"Guardado en el dispositivo · Conecta GitHub para subirlo");
   },hideModal,options);
  }catch(e){toast(e.message);return}
  showModal("",true);$("#modalBox").classList.add("uyc-edit-modal");
@@ -394,12 +400,90 @@ function preferences(){
   records=result;hideModal(true);render();toast("Página personalizada");
  },hideModal));
 }
+const githubPermissionLink="https://github.com/settings/personal-access-tokens/new?name=UYC%20Directorio&target_name=novaprimegt-coder&contents=write";
+function cloudDialog(){
+ closeSiteMenu();
+ if(!$("#modalCover").hidden)hideModal(true);
+ showModal('<div id="syncPanel"><h2>Sincronizar con GitHub</h2><p>novaprimegt-coder / UYC · uyc-datos</p>'
+ +'<div class="sync-summary" role="status">'+icon("cloud")+'<div><strong id="syncTitle"></strong><p id="syncMessage"></p></div></div>'
+ +'<div id="syncControls"></div></div>');
+ updateCloudUI();
+}
+function cloudForm(){
+ const repeat=cloud.state().last?"":'<label class="form-field">Repetir frase<input type="password" id="syncRepeat" minlength="16" required autocomplete="off"></label>';
+ return '<form id="syncForm" autocomplete="off">'
+ +'<p>El repositorio es público. UYC cifra las fichas, la agenda, las imágenes, la papelera y las preferencias antes de subirlas. La caja fuerte queda fuera.</p>'
+ +'<div class="sync-permission">'+external("Crear token en GitHub",githubPermissionLink,"small")+'<p>En <b>Only select repositories</b>, elige solo <b>UYC</b>. Deja <b>Contents</b> en <b>Read and write</b>. Guarda el token en tu gestor de contraseñas.</p></div>'
+ +'<label class="form-field">Token de GitHub para UYC<input id="syncAccess" type="password" required autocomplete="off" placeholder="github_pat_…" spellcheck="false" autocapitalize="off"></label>'
+ +'<label class="form-field">Frase de cifrado para sincronizar<input id="syncPhrase" type="password" required minlength="16" autocomplete="off" placeholder="Al menos 16 caracteres"></label>'
+ +'<small>Crea una frase larga y única la primera vez. Usa la misma en tus otros dispositivos. Si la pierdes, no podrás descifrar la copia.</small>'
+ +repeat+'<p class="sync-warning" id="syncWarning" role="alert"></p>'
+ +'<button type="submit" class="btn primary">'+icon("cloud")+'Conectar y sincronizar</button>'
+ +'<small>El acceso dura hasta cerrar o recargar la página. El token y la frase no se guardan en UYC ni se incluyen en el repositorio.</small></form>';
+}
+function updateCloudUI(){
+ const s=cloud.state(),title=s.text;
+ document.documentElement.dataset.sync=s.code;
+ document.querySelectorAll("[data-cloud-status]").forEach(el=>el.textContent=title);
+ const top=$(".sync-icon");
+ if(top){top.title="GitHub · "+title;top.setAttribute("aria-label",top.title)}
+ if(!$("#syncPanel"))return;
+ const time=iso=>new Date(iso).toLocaleString("es-GT",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+ $("#syncTitle").textContent=title;
+ const last=s.last?"Última sincronización · "+time(s.last.when):"";
+ $("#syncMessage").textContent=s.failed||(s.busy?"Comprobando las versiones del directorio…":s.conflict?"Hay cambios en ambos dispositivos. Elige una versión para todo el directorio.":s.connected?(s.dirty?"Tus cambios aún están en este dispositivo.":last):s.dirty?"Hay cambios locales por subir.":last||"Conecta tu cuenta para guardar los próximos cambios en GitHub.");
+ const node=$("#syncControls");
+ if(s.conflict){
+  node.innerHTML='<div class="sync-conflict"><p>Guarda una copia local antes de elegir. Las versiones no se combinarán.</p>'
+   +btn("Descargar copia local","save-conflict","small")
+   +'<div class="sync-choice"><strong>Este dispositivo · '+s.conflict.local+' fichas</strong>'+btn("Usar este dispositivo","local-choice")+'</div>'
+   +'<div class="sync-choice"><strong>GitHub · '+s.conflict.count+' fichas · '+esc(time(s.conflict.date))+'</strong>'+btn("Usar GitHub","remote-choice")+'</div>'
+   +btn("Desconectar","disconnect","subtle")+'</div>';
+ }else if(s.connected){
+  node.innerHTML='<p>Mientras esta conexión esté abierta, UYC subirá los cambios cifrados automáticamente. La caja fuerte permanece en este dispositivo.</p>'
+  +'<div class="btn-row">'+btn("Sincronizar ahora","sync","primary")+btn("Desconectar","disconnect")+'</div>';
+ }else if(!$("#syncForm")){
+  node.innerHTML=cloudForm();
+  $("#syncForm").onsubmit=async e=>{
+   e.preventDefault();
+   const input=$("#syncAccess"),pass=$("#syncPhrase"),repeat=$("#syncRepeat"),notice=$("#syncWarning");
+   notice.textContent="";
+   if(repeat&&pass.value!==repeat.value){notice.textContent="Las frases no coinciden.";repeat.focus();return}
+   const action=cloud.connect(input.value.trim(),pass.value);
+   input.value=pass.value="";if(repeat)repeat.value="";
+   await action;
+   $("#syncTitle")?.scrollIntoView({block:"nearest"});
+  };
+ }
+ node.querySelectorAll("button,input").forEach(control=>control.disabled=s.busy);
+}
+async function downloadConflict(){
+ try{
+  const url=URL.createObjectURL(await store.backup()),a=document.createElement("a");
+  a.href=url;a.download="UYC-antes-de-sincronizar.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ }catch(e){toast(e.message)}
+}
+let previousSync="";
+cloud.events.addEventListener("status",()=>{
+ const s=cloud.state();updateCloudUI();
+ if(!$("#syncPanel")&&previousSync!==s.code){
+  if(s.code==="error")toast("No se pudo sincronizar. Revisa GitHub.");
+  if(s.code==="conflict")toast("Hay dos versiones. Abre GitHub en UYC para revisarlas.");
+  if(s.code==="synced"&&previousSync==="busy"&&s.last&&Date.now()-Date.parse(s.last.when)<1500)toast("Directorio sincronizado con GitHub");
+ }
+ previousSync=s.code;
+});
+store.changes.addEventListener("pulled",()=>{
+ records=store.records();vaultValues=null;revealed.clear();
+ if(selectedId&&!current())goHome();else render();
+});
+
 function backupDialog(){
  closeSiteMenu();
  showModal('<h2>Copias de seguridad</h2><p>Guarda una copia del directorio para llevarla a otro dispositivo.</p>'
  +'<div class="backup-block">'+icon("device")+'<strong>'+records.length+' empresas · '+store.trash().length+' en la papelera</strong><p>Incluye fichas, agenda, imágenes añadidas y preferencias. Los originales de UYC se conservan por referencia. Las claves quedan fuera de la copia.</p></div>'
  +'<p class="backup-info">El archivo contiene información empresarial sin cifrar. Guárdalo en un lugar privado.</p>'
- +'<div class="btn-row">'+btn("Descargar copia","export","primary")+btn("Restaurar copia","import")+'</div><input id="importFile" type="file" hidden accept=".json,application/json"><p id="backupStatus" role="status"></p>');
+ +'<div class="btn-row">'+btn("Sincronizar con GitHub","github")+btn("Descargar copia","export","primary")+btn("Restaurar copia","import")+'</div><input id="importFile" type="file" hidden accept=".json,application/json"><p id="backupStatus" role="status"></p>');
  const input=$("#importFile"),message=$("#backupStatus");
  input.onchange=async()=>{
   const file=input.files[0],revision=store.revision;
@@ -444,8 +528,9 @@ function updateMenu(){
  +'<div class="menu-section-label">Empresas'+iconBtn("Crear empresa","plus",'data-action="company-new"')+'</div>'
  +records.map(r=>'<button class="menu-link company-jump '+(active?.id===r.id?"selected":"")+'" type="button" data-menu-company="'+esc(r.id)+'">'+logo(r)+'<span>'+esc(r.nombre)+'</span></button>').join("");
  $("#workspaceTools").innerHTML=sidebarAction("Personalizar","palette",'data-action="personalize"')+sidebarAction("Copias de seguridad","backup",'data-action="backup"')
- +'<div class="storage-note">'+icon("device")+'<div>Guardado local<small>Solo en este navegador</small></div></div>';
- $("#headActions").innerHTML=iconBtn(dark?"Usar tema claro":"Usar tema oscuro",dark?"sun":"moon",'data-theme-toggle')+btn("Nueva empresa","company-new","primary");
+ +'<button type="button" class="storage-note" data-action="github">'+icon("cloud")+'<span>GitHub<small data-cloud-status></small></span>'+icon("arrow")+'</button>';
+ $("#headActions").innerHTML=iconBtn("Sincronización con GitHub","cloud",'data-action="github"',"sync-icon")+iconBtn(dark?"Usar tema claro":"Usar tema oscuro",dark?"sun":"moon",'data-theme-toggle')+btn("Nueva empresa","company-new","primary");
+ updateCloudUI();
  mobileDock.innerHTML=nav
  +sidebarAction("Personalizar","palette",'data-action="personalize"')+sidebarAction("Copias","backup",'data-action="backup"');
 }
@@ -569,7 +654,7 @@ document.addEventListener("click",async event=>{
   }
   if(d.order||d.recover||d.purge){
    try{
-    if(d.purge&&!confirm("¿Eliminar esta empresa y sus imágenes locales de forma definitiva? Las claves se conservan aparte. Esta acción no se puede deshacer."))return;
+    if(d.purge&&!confirm("¿Eliminar esta empresa y sus imágenes del directorio? Las claves se conservan aparte y GitHub conserva su historial si ya se sincronizó."))return;
     records=await store.modify(d.id||d.recover||d.purge,d.order||(d.purge?"purge":"restore"));render();
     if(!d.order)toast(d.purge?"Empresa eliminada":"Empresa restaurada");
    }catch(e){toast(e.message)}
@@ -616,11 +701,20 @@ document.addEventListener("click",async event=>{
  case "company-new":openEditor(null);break;
  case "company-edit":if(current())openEditor(current(),{section:({imagenes:"media",redes:"social",enlaces:"links",agenda:"agenda",claves:"security"})[tab]||"general"});break;
  case "company-delete":{
-  const r=current();if(!r||!confirm("¿Mover «"+r.nombre+"» a la papelera de este navegador? Podrás restaurarla después."))return;
+  const r=current();if(!r||!confirm("¿Mover «"+r.nombre+"» a la papelera del directorio? Podrás restaurarla después."))return;
   try{records=await store.modify(r.id,"delete");goHome();toast("Empresa en la papelera")}catch(e){toast(e.message)}break;
  }
  case "personalize":preferences();break;
- case "backup":backupDialog();break;
+ case "backup":closeSiteMenu();backupDialog();break;
+ case "github":cloudDialog();break;
+ case "sync":cloud.sync();break;
+ case "disconnect":cloud.disconnect();break;
+ case "remote-choice":case "local-choice":{
+  const useRemote=action.dataset.action==="remote-choice";
+  if(!confirm(useRemote?"¿Sustituir los datos de este dispositivo por la copia de GitHub? Se perderán los cambios locales sin subir.":"¿Reemplazar el directorio de GitHub con la versión de este dispositivo? Los demás dispositivos recibirán esta versión."))break;
+  cloud.resolve(useRemote?"github":"device");break;
+ }
+ case "save-conflict":downloadConflict();break;
  case "export":exportBackup();break;
  case "import":$("#importFile").click();break;
  case "order":arranging=!arranging;render();break;
@@ -655,7 +749,7 @@ window.addEventListener("storage",async e=>{
   }
  }catch{toast("No se pudo actualizar el directorio.")}
 });
-window.addEventListener("beforeunload",e=>{if($(".uyc-editor")?.dirty){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{if($(".uyc-editor")?.dirty||cloud.state().connected&&cloud.state().dirty){e.preventDefault();e.returnValue=""}});
 darkQuery.addEventListener?.("change",()=>{if(prefs.theme==="auto")render()});
 search.addEventListener("input",e=>{filter=e.target.value;selectedId=null;arranging=false;page="home";vaultValues=null;revealed.clear();tab="ficha";render()});
 $("#closeModal").addEventListener("click",hideModal);

@@ -1,11 +1,11 @@
-/* UYC 6.0 · Formularios por secciones y gestión de imágenes. */
+/* UYC 7.0 · Formularios por secciones y gestión de imágenes. */
 (function(){
 "use strict";
 const store=window.UYC_STORE,own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const S="text",L="long",A="list";
 const group=fields=>({fields}),rows=fields=>({rows:fields});
 const schema={
- nombre:S,nombre_corto:S,codigo:S,tipo:S,categoria:S,estado:S,empresa_matriz:S,razon_social:S,actividad_principal:L,fecha_creacion:S,fecha_lanzamiento:S,eslogan:S,
+ nombre:S,nombre_corto:S,estructura_empresarial:"structure",direccion_general:S,modelo_administracion:L,codigo:S,tipo:S,categoria:S,estado:S,empresa_matriz:S,razon_social:S,actividad_principal:L,fecha_creacion:S,fecha_lanzamiento:S,eslogan:S,
  descripcion:L,mision:L,vision:L,proposito:L,objetivo:L,valores:A,servicios:A,
  contacto:group({correo:S,correo_estado:S,correo_propuesto:S,usuario:S,usuario_estado:S,telefono:S,whatsapp:S}),
  soporte:group({correo:S,canal:S,enlace:S,atencion:L,telefono:S,whatsapp:S}),
@@ -20,7 +20,7 @@ const schema={
  secciones:rows({titulo:S,campos:rows({nombre:S,valor:L})}),enlaces_extra:rows({nombre:S,url:S,descripcion:L})
 };
 const sections=[
- ["general","Datos generales",["nombre","nombre_corto","codigo","estado","tipo","categoria","empresa_matriz","razon_social","actividad_principal","fecha_creacion","fecha_lanzamiento","eslogan"]],
+ ["general","Datos generales",["nombre","nombre_corto","estructura_empresarial","direccion_general","estado","codigo","tipo","categoria","empresa_matriz","modelo_administracion","razon_social","actividad_principal","fecha_creacion","fecha_lanzamiento","eslogan"]],
  ["media","Logos y portada",[]],
  ["institution","Misión y servicios",["descripcion","mision","vision","proposito","objetivo","valores","servicios"]],
  ["contact","Contacto y soporte",["contacto","soporte"]],
@@ -32,7 +32,7 @@ const sections=[
  ["agenda","Agenda y notas",["pendientes","completados","notas"]],
  ["custom","Campos propios",["informacion_adicional","secciones"]]
 ];
-const labels={codigo:"Código de empresa",completados:"Completados",titulo:"Título del apartado",secciones:"Apartados personalizados",campos:"Campos del apartado",enlaces_extra:"Otros enlaces",contrasenas_en_sitio:"Contraseñas en el sitio",separacion:"Separación de cuentas",politica:"Política",observacion:"Observación",estetica:"Estética",version:"Versión",compilacion:"Compilación",dominio:"Dominio",nombre:"Nombre",nombre_corto:"Nombre corto",tipo:"Tipo",categoria:"Categoría",estado:"Estado",empresa_matriz:"Empresa matriz",razon_social:"Razón social",actividad_principal:"Actividad principal",fecha_creacion:"Fecha de creación",fecha_lanzamiento:"Fecha de lanzamiento",eslogan:"Eslogan",descripcion:"Descripción",mision:"Misión",vision:"Visión",proposito:"Propósito",objetivo:"Objetivo general",valores:"Valores institucionales",servicios:"Servicios",contacto:"Contacto principal",soporte:"Soporte",correo:"Correo electrónico",correo_estado:"Estado del correo",correo_propuesto:"Correo propuesto",usuario:"Usuario",usuario_estado:"Estado del usuario",telefono:"Teléfono",whatsapp:"WhatsApp",canal:"Canal",enlace:"Enlace",atencion:"Atención",redes:"Perfiles sociales",plataforma:"Plataforma",url:"URL",dos_pasos:"Verificación en dos pasos",repositorios:"Repositorios",sistema:"Sistema o programa",presentacion:"Presentación",pagina:"Página publicada",actualizacion:"Última actualización",aplicacion:"Aplicación",descarga_url:"URL de descarga",fuente_descarga:"Fuente de descarga",google_play_estado:"Estado de Google Play",google_play_url:"URL de Google Play",web:"Página web",cuentas:"Cuentas de servicios",identidad:"Identidad institucional",seguridad:"Estados de seguridad",correo_dos_pasos:"2FA del correo",dos_pasos_correo:"2FA del correo",dos_pasos_redes:"2FA de redes",pendientes:"Pendientes",notas:"Notas",informacion_adicional:"Información adicional",valor:"Información",nombre_oficial:"Nombre oficial",nombre_visible:"Nombre visible",nombres_no_oficiales:"Nombres no oficiales",ultima_actualizacion:"Última actualización",tipo_proyecto:"Tipo de proyecto",nota_repositorio:"Nota del repositorio"};
+const labels={estructura_empresarial:"Estructura empresarial",direccion_general:"Dirección general",modelo_administracion:"Modelo de administración",codigo:"Código de empresa",completados:"Completados",titulo:"Título del apartado",secciones:"Apartados personalizados",campos:"Campos del apartado",enlaces_extra:"Otros enlaces",contrasenas_en_sitio:"Contraseñas en el sitio",separacion:"Separación de cuentas",politica:"Política",observacion:"Observación",estetica:"Estética",version:"Versión",compilacion:"Compilación",dominio:"Dominio",nombre:"Nombre",nombre_corto:"Nombre corto",tipo:"Tipo",categoria:"Categoría",estado:"Estado",empresa_matriz:"Empresa matriz",razon_social:"Razón social",actividad_principal:"Actividad principal",fecha_creacion:"Fecha de creación",fecha_lanzamiento:"Fecha de lanzamiento",eslogan:"Eslogan",descripcion:"Descripción",mision:"Misión",vision:"Visión",proposito:"Propósito",objetivo:"Objetivo general",valores:"Valores institucionales",servicios:"Servicios",contacto:"Contacto principal",soporte:"Soporte",correo:"Correo electrónico",correo_estado:"Estado del correo",correo_propuesto:"Correo propuesto",usuario:"Usuario",usuario_estado:"Estado del usuario",telefono:"Teléfono",whatsapp:"WhatsApp",canal:"Canal",enlace:"Enlace",atencion:"Atención",redes:"Perfiles sociales",plataforma:"Plataforma",url:"URL",dos_pasos:"Verificación en dos pasos",repositorios:"Repositorios",sistema:"Sistema o programa",presentacion:"Presentación",pagina:"Página publicada",actualizacion:"Última actualización",aplicacion:"Aplicación",descarga_url:"URL de descarga",fuente_descarga:"Fuente de descarga",google_play_estado:"Estado de Google Play",google_play_url:"URL de Google Play",web:"Página web",cuentas:"Cuentas de servicios",identidad:"Identidad institucional",seguridad:"Estados de seguridad",correo_dos_pasos:"2FA del correo",dos_pasos_correo:"2FA del correo",dos_pasos_redes:"2FA de redes",pendientes:"Pendientes",notas:"Notas",informacion_adicional:"Información adicional",valor:"Información",nombre_oficial:"Nombre oficial",nombre_visible:"Nombre visible",nombres_no_oficiales:"Nombres no oficiales",ultima_actualizacion:"Última actualización",tipo_proyecto:"Tipo de proyecto",nota_repositorio:"Nota del repositorio"};
 const label=k=>labels[k]||k.replace(/_/g," ").replace(/^./,c=>c.toUpperCase());
 const el=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x};
 function button(txt,cls,fn){const b=el("button","btn "+cls,txt);b.type="button";b.addEventListener("click",fn);return b}
@@ -43,6 +43,18 @@ const secretField=store.protectedKey;
 function mark(node){node.dispatchEvent(new Event("input",{bubbles:true}))}
 function setFocus(node){node.querySelector("input:not([type=file]),textarea,select")?.focus()}
 function control(key,kind,value,required=false){
+ if(kind==="structure"){
+  const box=el("fieldset","uyc-edit-field edit-wide structure-field"),options=el("div","structure-options");
+  box.dataset.field=key;
+  box.append(el("legend","",label(key)),options);
+  for(const [title,detail] of [["Empresa independiente","Administrar como una sola empresa"],["Sociedad anónima (proyecto)","Planificar la creación de una S.A."]]){
+   const card=el("label","structure-choice"),radio=el("input"),text=el("span");
+   radio.type="radio";radio.name=key;radio.value=title;radio.checked=value===title;
+   text.append(el("strong","",title),el("small","",detail));card.append(radio,text);options.append(card);
+  }
+  box.append(el("p","structure-help","Esta elección solo organiza la ficha en UYC. No constituye legalmente una sociedad."));
+  return {node:box,get:()=>box.querySelector("input:checked")?.value};
+ }
  const composite=kind===A||kind?.rows||kind?.fields;
  const wrap=el("div","uyc-edit-field"),caption=el(composite?"div":"label","form-field",label(key));
  wrap.dataset.field=key;wrap.append(caption);
@@ -227,13 +239,13 @@ function form(original,onSave,onCancel,{section="general",target="",index=-1}={}
   const b=button(title,"edit-nav",()=>show(id));sidebar.append(b);
   const pane=el("section","edit-pane");pane.dataset.section=id;pane.hidden=true;
   pane.append(el("h3","",title));
-  if(id==="general")pane.append(el("p","edit-hint","Solo el nombre es obligatorio. Los cambios se guardan en este navegador."));
+  if(id==="general")pane.append(el("p","edit-hint","Solo el nombre es obligatorio."));
   if(id==="security")pane.append(el("p","edit-hint","Registra solo estados de seguridad. Guarda las contraseñas por separado en Claves."));
   if(id==="custom")pane.append(el("p","edit-hint","Añade un dato suelto o agrupa varios campos bajo un título propio."));
   if(id==="media")pane.append(gallery.node);
   const fields=el("div","uyc-edit-fields");
   for(const key of keys){
-   const reader=control(key,schema[key]||infer(r[key]),r[key],key==="nombre");readers[key]=reader;
+   const reader=control(key,schema[key]||infer(r[key]),!original&&key==="estructura_empresarial"?"Empresa independiente":r[key],key==="nombre");readers[key]=reader;
    if(key==="codigo")reader.node.querySelector("input").placeholder=r.id||"Automático";
    reader.node.addEventListener("input",()=>reader.dirty=true);
    reader.node.addEventListener("change",()=>reader.dirty=true);
@@ -298,7 +310,7 @@ function preferences(onSave,onCancel){
  add("view","Vista del directorio","",{grid:"Tarjetas",list:"Lista"});add("fit","Ajuste de portadas","",{cover:"Llenar el espacio",contain:"Imagen completa"});
  grid.append(el("h3","edit-wide","Nombres de las pestañas"));
  for(const [key,title] of Object.entries(tabNames))add("tab_"+key,title,title);
- body.append(el("p","edit-hint","Deja un nombre en blanco para recuperar el título original. Los cambios se aplican a este navegador."));
+ body.append(el("p","edit-hint","Deja un nombre en blanco para recuperar el título original."));
  f.append(body);
  finish(onCancel,async()=>{
   const prefs={emblem};

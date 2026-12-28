@@ -1,60 +1,34 @@
-# UYC — Directorio maestro de empresas
+# UYC · Directorio empresarial
 
-Sitio: https://novaprimegt-coder.github.io/UYC/
+[Entrar en UYC](https://novaprimegt-coder.github.io/UYC/)
 
-## Objetivo
+El directorio público reúne NovaVision GT, TaskFlow, CruLox, NovaPrime GT, ZORYVO y Agronex GT. Se administran de manera independiente bajo la dirección general de Jóse Manuel Cruz López. Agronex GT tiene pendiente definir su actividad. La clasificación describe la organización de las marcas y proyectos.
 
-UYC es un catálogo de consulta para mostrar datos oficiales de varias empresas, marcas, sistemas y plataformas. Permite consultar, copiar datos importantes mediante botones específicos y descargar archivos gráficos originales.
+## Editar una ficha
 
-La única información que se puede introducir desde la página son las contraseñas generales del correo principal y de las redes sociales de cada empresa. Se cifran localmente en el navegador con una clave maestra; no se envían al repositorio ni se sincronizan.
+En **Nueva empresa** o **Editar información → Datos generales**, selecciona **Empresa independiente** o **Sociedad anónima (proyecto)**. Esta elección organiza la ficha dentro de UYC. No realiza trámites ni acredita constitución mercantil.
 
-No es posible modificar misión, visión, descripción, usuarios, correos, redes, categorías, enlaces ni repositorios desde la web. Esos datos se mantienen exclusivamente en código.
+Puedes gestionar los datos institucionales, la identidad visual, redes, contacto, aplicaciones, repositorios, agenda y campos propios. Los registros eliminados pasan a la papelera. Las imágenes originales de la publicación se mantienen en el repositorio.
 
-## Estructura
+## Guardar y recuperar cambios en GitHub
 
-- index.html: estructura semántica y carga diferida.
-- css/styles.css: diseño cálido y adaptable.
-- js/app.js: directorio, fichas, copia, galería y caja fuerte local.
-- data/records.js: única fuente pública para añadir o modificar datos empresariales.
-- assets/identificador/: originales gráficos de cada empresa.
-- assets/identificador/optimized/: miniaturas ligeras.
+1. Abre el botón de nube en la barra superior o **GitHub** en el menú de UYC.
+2. Desde **Crear token en GitHub**, elige un token de acceso personal específico para el repositorio `novaprimegt-coder/UYC`. Selecciona únicamente UYC y concede **Contents → Read and write**. Elige un vencimiento adecuado y guarda el token en tu gestor de contraseñas.
+3. Introduce el token únicamente en la página oficial de UYC. Elige una frase de cifrado larga y única de al menos 16 caracteres. Consérvala en un lugar seguro. Para abrir la copia en otro dispositivo necesitas esa misma frase y acceso autorizado al repositorio.
+4. Pulsa **Conectar y sincronizar**. Comprueba que aparezca **Sincronizado** antes de salir. Durante la sesión UYC envía automáticamente los cambios guardados y consulta las nuevas versiones al volver a la página y periódicamente mientras está visible.
 
-## Incorporar una nueva empresa (solo desde el código)
+El acceso y la clave de cifrado se mantienen en memoria. Tras cerrar o recargar la página, vuelve a conectar para continuar. Sin conexión se conserva la copia de trabajo en el navegador. Si los dos dispositivos cambiaron desde la última sincronización, descarga una copia local y elige qué versión completa mantener. La sincronización no mezcla fichas automáticamente.
 
-1. Revisar el expediente empresarial y los originales de identidad visual aprobados.
-2. Incorporar un objeto nuevo en el arreglo window.UYC_RECORDS de data/records.js, con identificador único. No reemplazar ni modificar registros existentes.
-3. Dejar PENDIENTE o NO APLICA donde corresponda. Nunca inventar confirmaciones, fechas, cuentas ni repositorios.
-4. Usar **dos tipos de repositorios independientes** dentro de repositorios: sistema y presentacion. Los dos objetos pueden contener nombre, url, descripcion; el de presentación, también pagina, version y actualizacion.
-5. Para imágenes se requieren archivos que existan. Campos recomendados por activo: nombre, src, thumb, filename, w, h, transparent, uso.
-6. Conservar siempre los PNG originales intactos. Los thumbnails optimizados se generan aparte y no sustituyen al original.
-7. Actualizar la versión de los recursos enlazados en index.html para evitar caché obsoleta cuando corresponda.
-8. Verificar navegación, copias, PNG, móviles, seguridad y aislamiento de cada empresa antes de publicar.
+## Datos públicos y privados
 
-### Ejemplo conceptual de repositorios (NO es un registro válido)
+- La rama `main` sirve la página mediante GitHub Pages. El contenido de `data/records.js` y los originales de `assets/` son públicos. El editor no reemplaza esta publicación pública con el contenido de una sesión privada.
+- En la rama `uyc-datos`, la primera conexión crea `directorio.uyc` con registros, orden, papelera, agenda y preferencias. Las imágenes agregadas se guardan como objetos cifrados individuales de hasta 50 MB por imagen. UYC solo vuelve a enviar imágenes nuevas o modificadas.
+- El cifrado se realiza antes de la subida mediante Web Crypto, PBKDF2-SHA-256 y AES-GCM. Perder la frase puede impedir recuperar la copia. La rama es pública y Git conserva las versiones históricas, los tamaños de los archivos y los metadatos de los commits.
+- Las contraseñas de correo y redes siguen en la caja fuerte local, cifradas por empresa. No se incluyen en las copias ni en la sincronización. Nunca escribas contraseñas, tokens o códigos de recuperación en campos de la ficha o archivos del repositorio.
+- En **Copias de seguridad** puedes descargar y restaurar un archivo JSON sin cifrar. Consérvalo en un lugar privado. La restauración sustituye el directorio de trabajo y, si hay una sesión conectada, sincroniza ese cambio.
 
-repositorios.sistema: código o aplicación principal, con su enlace GitHub verificable.
+## Mantenimiento
 
-repositorios.presentacion: sitio demostrativo/informativo, su enlace GitHub y la página visible.
+La aplicación funciona sin compilación. El repositorio del directorio es exclusivamente `novaprimegt-coder/UYC`. El archivo `js/store.js` gestiona almacenamiento, migración y validación. `js/github.js` gestiona el cifrado, los objetos Git, el control de versiones y los fallos de red. Los cambios se aplican a `uyc-datos` mediante avances de rama sin forzar. No se deben incluir permisos o credenciales en el código.
 
-La APK es una descarga separada: aplicacion.descarga_url.
-
-## Seguridad y credenciales
-
-- PROHIBIDO incluir contraseñas, claves maestras, tokens, claves API u otros secretos en el HTML, archivos JS, imágenes, documentación o repositorios.
-- Solo la caja fuerte local admite contraseñas generales para correo y redes, cifradas con PBKDF2 y AES-GCM sobre HTTPS.
-- Mantener el formato de almacenamiento anterior para compatibilidad: uyc:vault:identificador:v1.
-- La pérdida de la clave maestra o del almacenamiento local puede producir pérdida definitiva de credenciales; preferir un gestor de contraseñas profesional para cuentas importantes.
-- La página es pública; bloquear copia contextual no impide técnicamente la extracción de datos públicos.
-
-## Publicación y regresiones
-
-Único repositorio autorizado de este directorio: novaprimegt-coder/UYC. No editar otros repositorios sin autorización separada.
-
-- El inicio siempre es general, nunca exclusivo de TaskFlow.
-- Una empresa nueva nunca hereda imágenes, redes o claves de otra.
-- Copia de misión y visión mediante botones funcionales.
-- Enlaces de repositorios independientes y correctamente etiquetados.
-- Descarga de PNG con tamaño y transparencia originales.
-- Sin formularios para editar datos empresariales desde la página.
-- La caja fuerte solo almacena credenciales cifradas, separadas por empresa y navegador.
-- Si se solicitan mejoras, preservar las funciones ya comprobadas.
+Para verificar una actualización, prueba la creación y edición de empresas, las dos estructuras, la conservación de los registros anteriores, la agenda, las imágenes, las copias, la separación de la caja fuerte, los conflictos entre dispositivos y el diseño móvil y de escritorio.

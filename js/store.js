@@ -1,4 +1,4 @@
-/* UYC 6.0 · Archivo privado de este navegador. Las claves siguen en su almacén separado. */
+/* UYC 7.0 · Almacén de trabajo y validación de copias. La caja fuerte queda separada. */
 (function(){
 "use strict";
 const base=window.UYC_RECORDS, legacyKey="uyc:records:manual:v1", signal="uyc:workspace:changed",fallback="uyc:workspace:v2";
@@ -7,6 +7,7 @@ const clone=x=>JSON.parse(JSON.stringify(x)),rand=()=>crypto.randomUUID();
 const initial=()=>({version:2,revision:0,upserts:{},deleted:[],purged:[],settings:{},order:[],files:{}});
 const protectedKey=k=>/^(?:__proto__|prototype|constructor|passwords?|contrase[nñ]as?|clave_(?:privada|maestra)|tokens?|api_key|otp|vault)$/i.test(k);
 let state=initial(),db=null,readonly=false,notice="",urls=new Map();
+const changes=new EventTarget();
 const formats={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"};
 function legacy(){
  const modern=localStorage.getItem(fallback);
@@ -38,7 +39,25 @@ function activeList(s,trash=false){
  return [...ids].filter(id=>!s.purged.includes(id)&&s.deleted.includes(id)===trash)
   .map(id=>own(s.upserts,id)?s.upserts[id]:base.find(r=>r.id===id)).filter(Boolean);
 }
+function upgradeDirectory(s){
+ if(s.orgVersion===1)return s;
+ for(const seed of base){
+  const r=s.upserts[seed.id];
+  if(!r||!seed.estructura_empresarial)continue;
+  if(r.empresa_matriz==="OmniForce Evolution S.A.")delete r.empresa_matriz;
+  if(!r.empresa_matriz){
+   for(const k of ["direccion_general","estructura_empresarial","modelo_administracion","actividad_principal"])r[k]??=seed[k];
+  }
+  if(seed.id==="novavisiongt"){
+   if(Array.isArray(r.notas))r.notas=r.notas.map(x=>x==="NovaVision GT está activa y pertenece oficialmente a OmniForce Evolution S.A."?"NovaVision GT está activa.":x);
+   if(r.seguridad?.politica?.endsWith("La caja fuerte local es la única sección editable de UYC."))r.seguridad.politica=seed.seguridad.politica;
+  }
+ }
+ s.orgVersion=1;
+ return s;
+}
 function adopt(next){
+ upgradeDirectory(next);
  const previous=state;state=next;
  for(const [key,url] of urls)if(!next.files[key]||previous.files[key]!==next.files[key]){URL.revokeObjectURL(url);urls.delete(key)}
 }
@@ -51,13 +70,14 @@ async function init(){
  }catch{readonly=true;notice="No se pudo abrir tu archivo local. Se muestra el directorio inicial en modo de lectura para proteger tus cambios."}
 }
 const changed="El archivo cambió en otra pestaña. Vuelve a abrirlo antes de guardar.";
-async function commit(next,expected=state.revision){
+async function commit(next,expected=state.revision,fromCloud=false){
  if(readonly)fail(notice);
  if(expected!==state.revision)fail(changed);
  const refs=new Set([next.settings.emblem]);
  for(const r of Object.values(next.upserts))for(const item of r.galeria?.items||[])if(item.file)refs.add(item.file);
  next.files=Object.fromEntries(Object.entries(next.files).filter(([k])=>refs.has(k)));
  next.revision=expected+1;
+ next.changeId=rand();
  if(db){
   await new Promise((resolve,reject)=>{
    const tx=db.transaction("data","readwrite"),store=tx.objectStore("data"),get=store.get("workspace");
@@ -76,6 +96,7 @@ async function commit(next,expected=state.revision){
  }
  adopt(next);
  try{localStorage.setItem(signal,rand())}catch{}
+ changes.dispatchEvent(new Event(fromCloud?"pulled":"saved"));
  return activeList(state);
 }
 async function refresh(){
@@ -178,16 +199,20 @@ function dataURL(blob){
   const fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=()=>reject(fr.error);fr.readAsDataURL(blob);
  });
 }
-async function backup(){
+function pack(){
  if(readonly)fail(notice);
- const {files,...other}=state,document=clone(other);
+ const {files,changeId,...other}=state,document=clone(other);
  document.upserts=Object.fromEntries([...activeList(state),...activeList(state,true)].map(r=>{
   const data=clone(r);delete data.activos;delete data.visual;delete data.imagenes;
   return [r.id,data];
  }));
  document.files={};
+ return {data:{format:"UYC",date:new Date().toISOString(),document},files:{...files}};
+}
+async function backup(){
+ const {data,files}=pack(),{document}=data;
  for(const [key,file] of Object.entries(files))document.files[key]=await dataURL(file);
- return new Blob([JSON.stringify({format:"UYC",date:new Date().toISOString(),document})],{type:"application/json"});
+ return new Blob([JSON.stringify(data)],{type:"application/json"});
 }
 function verify(test){if(!test)fail("El archivo no es un respaldo válido de UYC. No se modificaron tus datos.")}
 const simple=x=>x===null||typeof x==="string"||typeof x==="number"||typeof x==="boolean";
@@ -210,14 +235,22 @@ function validateRecord(r){
   }else verify(simple(value));
  }
 }
-async function readBackup(file){
+async function readBackup(file,attachments){
  let parsed;
  try{parsed=JSON.parse(await file.text(),(k,v)=>{verify(!protectedKey(k));return v})}
  catch{fail("Elige un archivo JSON exportado desde UYC.")}
  verify(parsed?.format==="UYC"&&parsed.document?.version===2);
  const s=parsed.document;
+ delete s.changeId;
  verify(object(s.upserts)&&object(s.files)&&object(s.settings)&&Object.values(s.settings).every(simple));
  for(const list of [s.order,s.deleted,s.purged])verify(Array.isArray(list)&&list.every(idOK));
+ if(attachments){
+  verify(Object.keys(s.files).length===0);
+  for(const [key,blob] of Object.entries(attachments)){
+   verify(/^[\da-f-]{36}$/.test(key)&&blob instanceof Blob);
+   await inspect(blob);
+  }
+ }
  for(const [key,file] of Object.entries(s.files)){
   verify(/^[\da-f-]{36}$/.test(key)&&typeof file==="string");
   const header=/^data:(image\/(?:png|jpeg|webp|gif));base64,/.exec(file);
@@ -226,6 +259,7 @@ async function readBackup(file){
   const blob=new Blob([bytes],{type:header[1]});
   await inspect(blob);s.files[key]=blob;
  }
+ if(attachments)s.files=attachments;
  if(s.settings.emblem)verify(own(s.files,s.settings.emblem));
  for(const [id,r] of Object.entries(s.upserts)){
   verify(r?.id===id&&idOK(id));validateRecord(r);
@@ -249,10 +283,13 @@ async function readBackup(file){
   }
   verify((!m.logo||keys.has(m.logo))&&(!m.portada||keys.has(m.portada)));
  }
- return s;
+ return upgradeDirectory({version:2,orgVersion:s.orgVersion,revision:0,upserts:s.upserts,deleted:s.deleted,purged:s.purged,settings:s.settings,order:s.order,files:s.files});
 }
 window.UYC_STORE={
- init,refresh,signal,backup,readBackup,restore:(s,rev)=>commit(s,rev),save,modify,settings,
+ init,refresh,signal,changes,pack,backup,readBackup,restore:(s,rev)=>commit(s,rev),save,modify,settings,
+ pull:(s,rev)=>commit(s,rev,true),
+ get stamp(){return state.changeId||(state.revision||Object.keys(state.upserts).length||state.deleted.length?"legacy-"+state.revision:"initial")},
+ get readonly(){return readonly},
  get preferences(){return {...state.settings}},get revision(){return state.revision},get notice(){return notice},
  records:()=>activeList(state),trash:()=>activeList(state,true),
  selected,assets,media,describe,filename,inspect,objectURL,clone,rand,protectedKey
