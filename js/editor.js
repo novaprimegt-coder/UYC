@@ -71,6 +71,7 @@ const infer=v=>Array.isArray(v)?(v.some(x=>x&&typeof x==="object"&&!Array.isArra
 function control(key,kind,value,required=false){
  const wrap=el("div","uyc-edit-field"),caption=el("label","form-field",label(key));wrap.append(caption);
  if(kind===A||kind?.rows){
+  wrap.classList.add("edit-list");
   const box=el("div","uyc-edit-items"),entries=[];
   const list=Array.isArray(value)?value:[];
   function add(item){
@@ -82,12 +83,15 @@ function control(key,kind,value,required=false){
   return {node:wrap,get:()=>entries.map(x=>x.reader.get()).filter(x=>x!==undefined&&(typeof x!=="object"||Object.keys(x).length))};
  }
  if(kind?.fields){
+  wrap.classList.add("edit-group");
   const child=objectEditor(kind.fields,value||{});wrap.append(child.node);return {node:wrap,get:child.get};
  }
  const input=el(kind===L?"textarea":kind==="boolean"?"select":"input");
  if(kind==="boolean"){for(const [v,t] of [["","Sin registrar"],["true","Sí"],["false","No"]]){const o=el("option","",t);o.value=v;input.append(o)}}
  else if(kind!==L)input.type=kind==="number"?"number":"text";
  if(kind===L)input.rows=3;
+ if(kind===L||/_url$/.test(key)||["razon_social","eslogan","url","pagina"].includes(key))wrap.classList.add("edit-wide");
+ if(required)caption.append(el("span","field-required","Obligatorio"));
  input.value=value==null?"":String(value);
  input.required=required;
  input.autocomplete="off";
@@ -109,7 +113,7 @@ function objectEditor(fields,value){
 }
 function form(original,onSave,onCancel){
  const r=original||{},root=el("div","uyc-editor");
- root.append(el("h2","",original?"Editar "+r.nombre:"Nueva empresa"),el("p","","Completa, modifica o borra campos. Guarda al terminar. Los cambios quedan en este navegador; no ingreses contraseñas ni códigos."));
+ root.append(el("h2","",original?"Editar "+r.nombre:"Nueva empresa"),el("p","","Los cambios se guardan en este navegador. Evita ingresar contraseñas o códigos."));
  const f=el("form","uyc-edit-form"),readers={};
  for(const [title,keys] of sections){
   const d=el("details","uyc-edit-section");d.open=title==="Identificación empresarial";d.append(el("summary","",title));
@@ -124,7 +128,7 @@ function form(original,onSave,onCancel){
  }
  const footer=el("div","uyc-edit-footer"),error=el("p","uyc-edit-error");error.setAttribute("role","alert");
  const saveBtn=el("button","btn primary","Guardar cambios");saveBtn.type="submit";
- footer.append(error,saveBtn,button("Cancelar","",onCancel));f.append(footer);root.append(f);
+ footer.append(error,button("Cancelar","",onCancel),saveBtn);f.append(footer);root.append(f);
  f.addEventListener("submit",e=>{
   e.preventDefault();error.textContent="";
   try{

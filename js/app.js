@@ -1,4 +1,4 @@
-/* UYC 5.2.0 · Controles alineados, información sin duplicados y enlaces TaskFlow confirmados. */
+/* UYC 5.8.0 · Directorio visual y fichas adaptables. */
 (function(){
 "use strict";
 let records=window.UYC_EDITOR?window.UYC_EDITOR.records():(Array.isArray(window.UYC_RECORDS)?window.UYC_RECORDS:[]);
@@ -15,17 +15,52 @@ const homeButton=$("#brandHome"),directoryButton=$("#goDirectory"),search=$("#se
 const sectionTitles={ficha:"Ficha empresarial",imagenes:"Identidad visual",redes:"Redes y contacto",enlaces:"Repositorios y enlaces",claves:"Claves protegidas"};
 function current(){return records.find(r=>r.id===selectedId)||null}
 function textBlock(v){return esc(v||"PENDIENTE").replace(/\n/g,"<br>")}
-function btn(label,action,style=""){return '<button class="btn '+style+'" type="button" data-action="'+esc(action)+'">'+esc(label)+'</button>'}
+// Iconos locales, sin fuentes ni dependencias externas.
+const glyphs={
+ headset:'<path d="M3 14v-2a9 9 0 0 1 18 0v5a4 4 0 0 1-4 4h-5"/><rect x="3" y="11" width="4" height="7" rx="1.5"/><rect x="17" y="11" width="4" height="7" rx="1.5"/>',
+ facebook:'<path fill="currentColor" stroke="none" d="M14 22v-9h3l.5-3.5H14v-2c0-1.1.5-1.8 1.8-1.8H18V2.4c-1-.2-2-.3-3.1-.3-3.3 0-5.1 2-5.1 5.2v2.2H6.5V13h3.3v9Z"/>',
+ instagram:'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.4"/><circle cx="17.6" cy="6.6" r=".5"/>',
+ tiktok:'<path fill="currentColor" stroke="none" d="M14 2h3a5.6 5.6 0 0 0 5 5.4v3.4A9.4 9.4 0 0 1 17 9v6.2A6.8 6.8 0 1 1 9 8.5V12a3.4 3.4 0 1 0 4.5 3.2V2Z"/>',
+ clapper:'<path d="M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm0 0L2 6l18-4 1 4Z M6 5l3 3m3-4 3 3"/>',
+ directory:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+ company:'<path d="M3 21h18M5 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17m0-12h4a1 1 0 0 1 1 1v11M8.5 7h3M8.5 11h3M9 21v-5h2v5"/>',
+ ficha:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6m-6 4h3"/>',
+ imagenes:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 14-4-4a1.5 1.5 0 0 0-2 0L5 20"/>',
+ redes:'<circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/>',
+ enlaces:'<path d="m10 13 4-4m-1-3 2-2a4 4 0 1 1 5.7 5.7l-3 3a4 4 0 0 1-5.7 0M11 18l-2 2a4 4 0 1 1-5.7-5.7l3-3a4 4 0 0 1 5.7 0"/>',
+ claves:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/>',
+ plus:'<path d="M12 4v16M4 12h16"/>',
+ arrow:'<path d="M4 12h16m-7-7 7 7-7 7"/>',
+ back:'<path d="M20 12H4m7-7-7 7 7 7"/>',
+ external:'<path d="M5 19 19 5M6 5h13v13"/>',
+ left:'<path d="m15 5-7 7 7 7"/>',right:'<path d="m9 5 7 7-7 7"/>',
+ edit:'<path d="m15 5 4 4m-10 10-6 2 2-6L17 3a3 3 0 0 1 4 4Z"/>',
+ trash:'<path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/>',
+ copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/>',
+ mail:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>',
+ at:'<circle cx="12" cy="12" r="4"/><path d="M16 8v6c0 4 6 3 6-2a10 10 0 1 0-5 8.7"/>',
+ tag:'<path d="M4 3h7l10 10a1.5 1.5 0 0 1 0 2l-6 6a1.5 1.5 0 0 1-2 0L3 11V4Z"/><circle cx="8" cy="8" r="1"/>',
+ mission:'<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.5"/>',
+ eye:'<path d="M1.5 12Q12-4 22.5 12Q12 28 1.5 12Z"/><circle cx="12" cy="12" r="3.5"/>',
+ download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+ expand:'<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>',
+ search:'<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>'
+};
+function icon(name){return glyphs[name]?'<svg aria-hidden="true" class="icon" viewBox="0 0 24 24">'+glyphs[name]+'</svg>':""}
+const actionIcons={"company-new":"plus","company-edit":"edit","company-delete":"trash","vault-start":"claves","vault-edit":"edit","vault-lock":"claves","vault-delete":"trash"};
+function btn(label,action,style=""){return '<button class="btn '+style+'" type="button" data-action="'+esc(action)+'"'+(action==="company-delete"?' title="'+esc(label)+'"':'')+'>'+icon(actionIcons[action])+'<span>'+esc(label)+'</span></button>'}
 function external(label,link,style=""){
  const url=validUrl(link);
- return url?'<a class="btn '+style+'" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>':'<span class="under">Enlace pendiente de confirmar</span>';
+ return url?'<a class="btn '+style+'" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+icon("external")+'</a>':'<span class="under">Enlace pendiente de confirmar</span>';
 }
 function copyBtn(text,label="Copiar",style=""){
  if(!exists(text)||missingText(text))return "";
- return '<button class="btn small '+style+'" type="button" data-copy="'+esc(text)+'" aria-label="'+esc(label)+'">'+esc(label)+'</button>';
+ return '<button class="btn small copy-button '+style+'" type="button" data-copy="'+esc(text)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+icon("copy")+'</button>';
 }
-function status(s){return '<span class="status">'+esc(s||"PENDIENTE")+'</span>'}
-function overline(s){return '<span class="eyebrow">'+esc(s)+'</span>'}
+function status(s){
+ const live=/^(activ[ao]|lanzad[ao] oficialmente)$/i.test((s||"").toString().trim());
+ return '<span class="status'+(live?' live':'')+'">'+esc(s||"Pendiente")+'</span>';
+}
 function heading(t,description="",suffix=""){return '<div class="section-heading"><div><h2>'+esc(t)+'</h2>'+(description?'<p>'+esc(description)+'</p>':"")+'</div>'+(suffix?'<span>'+esc(suffix)+'</span>':"")+'</div>'}
 function field(label,value,canCopy=false){
  const raw=exists(value)?String(value):"Pendiente de registrar";
@@ -33,8 +68,8 @@ function field(label,value,canCopy=false){
  const classes="data-row"+(isLong&&canCopy?" data-row--long":"");
  return '<div class="'+classes+'"><div class="data-meta"><span class="data-label">'+esc(label)+'</span><span class="data-value '+(!exists(value)?'missing':'')+'">'+esc(raw)+'</span></div>'+(canCopy?copyBtn(value):"")+'</div>';
 }
-function card(title,body,copyValue=null){
- return '<section class="surface pad"><div class="card-heading"><h3>'+esc(title)+'</h3>'+(copyValue===null?"":copyBtn(copyValue))+'</div>'+body+'</section>';
+function card(title,body,copyValue=null,symbol=""){
+ return '<section class="surface pad"><div class="card-heading"><h3>'+icon(symbol)+esc(title)+'</h3>'+(copyValue===null?"":copyBtn(copyValue))+'</div>'+body+'</section>';
 }
 function imageSource(r,kind="cuadrado"){
  const candidate=r.visual?.[kind]||r.imagenes?.[kind];
@@ -74,40 +109,59 @@ function allAssets(r){
 }
 function dimension(a){return a.ancho&&a.alto?a.ancho+" × "+a.alto+" px":"Original sin dimensiones registradas"}
 function officialAsset(src){return !!(current()&&allAssets(current()).some(a=>a.src===src))}
-function directoryItem(r){
- const assets=allAssets(r).length,socials=(r.redes||[]).length;
+const covers=new Map([
+ ["assets/taskflow/image1.png","assets/taskflow/optimized/portada.webp"],
+ ["assets/novavisiongt/arte-hero.png","assets/novavisiongt/optimized/portada.webp"]
+]);
+function cover(r,assets,index){
+ const art=assets.find(a=>a.transparente===false&&a.ancho>a.alto)||assets.find(a=>a.src===imageSource(r,"hero"));
+ if(!art){
+  const initials=(r.nombre||"?").trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join("").toUpperCase();
+  return '<span class="cover-monogram" aria-hidden="true">'+esc(initials)+'</span>';
+ }
+ const preview=esc(art.thumb||art.src),source=esc(covers.get(art.src)||art.src);
+ const loading=index<2?'loading="eager"':'loading="lazy"';
+ return '<img class="cover-thumb" '+loading+' alt="" src="'+preview+'">'
+ +(preview===source?'':'<img class="cover-full" '+loading+' fetchpriority="low" decoding="async" alt="" src="'+source+'">');
+}
+function directoryItem(r,index){
+ const assets=allAssets(r),socials=(r.redes||[]).length,id=esc(r.id),name=esc(r.nombre);
  return '<article class="company-row">'
- +'<div class="company-row-identity">'+logo(r)+'<div class="company-row-copy"><span class="company-overline">'+esc(r.categoria||r.tipo||"MARCA")+'</span><h3>'+esc(r.nombre)+'</h3>'
- +'<p>'+esc(r.tipo||"Empresa, marca o plataforma")+'</p></div></div>'
- +'<div class="company-row-metrics"><span><strong>'+assets+'</strong> logos</span><span><strong>'+socials+'</strong> redes</span></div>'
- +'<div class="company-row-actions"><button class="btn subtle" data-open-tab="'+esc(r.id)+':imagenes" type="button">Ver logos</button>'
- +'<button class="btn primary" data-open="'+esc(r.id)+'" type="button">Abrir empresa <span aria-hidden="true">↗</span></button></div>'
+ +'<button class="company-cover" data-open="'+id+'" type="button" aria-label="Abrir ficha de '+name+'">'+cover(r,assets,index)+'</button>'
+ +'<div class="company-row-copy"><div class="company-row-title"><h2>'+name+'</h2>'+status(r.estado)+'</div>'
+ +'<p>'+esc(r.categoria||r.tipo||"Empresa")+'</p></div>'
+ +'<div class="company-row-actions"><div class="company-row-metrics">'
+ +'<button data-open-tab="'+id+':imagenes" aria-label="Ver logos de '+name+'" type="button">'+icon("imagenes")+assets.length+' '+(assets.length===1?"logo":"logos")+'</button>'
+ +'<button data-open-tab="'+id+':redes" aria-label="Ver redes de '+name+'" type="button">'+icon("redes")+socials+' '+(socials===1?"red":"redes")+'</button></div>'
+ +'<button class="open-company" data-open="'+id+'" type="button">Abrir empresa'+icon("arrow")+'</button></div>'
  +'</article>';
 }
 function directory(){
  const list=records.filter(r=>norm([r.nombre,r.tipo,r.categoria,r.estado,r.descripcion].join(" ")).includes(norm(filter)));
  return '<section class="directory-view">'
- +'<header class="directory-header"><div><span class="eyebrow">UYC / CATÁLOGO GENERAL</span>'
- +'<h1>Tu archivo de <em>empresas.</em></h1>'
- +'<p>Selecciona una marca para consultar o editar su información, sus logos y sus enlaces oficiales.</p></div>'
- +'<div class="directory-tools">'+btn("＋ Nueva empresa","company-new","primary")+'<div class="directory-counter"><strong>'+String(records.length).padStart(2,"0")+'</strong><span>'+(records.length===1?"Empresa registrada":"Empresas registradas")+'</span></div></div></header>'
- +'<div id="directoryList" class="directory-heading"><div><strong>Empresas registradas</strong><small>Información organizada por empresa</small></div><span>'+list.length+' '+(list.length===1?"resultado":"resultados")+'</span></div>'
- +(list.length?'<div class="company-list">'+list.map(directoryItem).join("")+'</div>':'<div class="empty"><strong>No se encontraron empresas</strong>Prueba con otro nombre o categoría.</div>')
- +'<div class="directory-bottom"><span aria-hidden="true">✦</span><p>Puedes añadir, editar y eliminar empresas. Los cambios manuales se guardan en este navegador.</p></div>'
+ +'<header class="directory-header"><div><span class="eyebrow">'+icon("directory")+'Directorio</span>'
+ +'<h1>Mis empresas <span class="directory-counter">'+list.length+'</span></h1></div>'
+ +btn("Nueva empresa","company-new","primary")+'</header>'
+ +'<div id="directoryList">'+(list.length?'<div class="company-list">'+list.map(directoryItem).join("")+'</div>':
+ '<div class="empty">'+icon(filter?"search":"company")+'<strong>'+(filter?'No se encontraron empresas':'Aún no hay empresas')+'</strong>'+(filter?'Prueba con otro nombre o categoría.':'Selecciona «Nueva empresa» para añadir la primera ficha.')+'</div>')+'</div>'
  +'</section>';
 }
+const tabLinks=[["ficha","Ficha"],["imagenes","Logos"],["redes","Redes"],["enlaces","Enlaces"],["claves","Claves"]];
 function companyHeading(r){
- const parts=[["ficha","Ficha","▤"],["imagenes","Logos","▧"],["redes","Redes","◎"],["enlaces","Enlaces","↗"],["claves","Claves","◇"]];
- return '<section class="company-header"><button class="crumb" type="button" data-menu-home>← Todas las empresas</button>'
- +'<div class="company-banner"><div class="company-banner-main">'+logo(r)+'<div><span class="company-overline">'+esc(r.categoria||"Empresa o marca")+'</span><h1>'+esc(r.nombre)+'</h1><p>'+esc(r.tipo||"Registro UYC")+'</p>'+(r.empresa_matriz?'<p class="parent-affiliation">Pertenece a <strong>'+esc(r.empresa_matriz)+'</strong></p>':"")+'</div></div>'
- +'<div class="company-banner-status">'+status(r.estado)+'<div class="uyc-company-actions">'+btn("Editar información","company-edit","primary")+btn("Eliminar empresa","company-delete","uyc-danger")+'</div></div></div>'
+ return '<section class="company-header">'
+ +'<div class="company-banner"><div class="company-banner-main">'+logo(r)+'<div class="company-identity"><div class="company-title"><h1>'+esc(r.nombre)+'</h1>'+status(r.estado)+'</div>'
+ +'<p>'+esc(r.tipo||r.categoria||"Registro UYC")+'</p>'+(r.empresa_matriz?'<p class="parent-affiliation">'+icon("company")+esc(r.empresa_matriz)+'</p>':"")+'</div></div>'
+ +'<div class="uyc-company-actions">'+btn("Editar información","company-edit","primary")+btn("Eliminar empresa","company-delete","uyc-danger")+'</div></div>'
  +'<nav class="company-shortcuts" aria-label="Información de '+esc(r.nombre)+'">'
- +parts.map(([key,title,symbol])=>'<button type="button" data-tab="'+key+'" class="shortcut '+(tab===key?"active":"")+'" aria-current="'+(tab===key?"page":"false")+'"><span class="shortcut-icon" aria-hidden="true">'+symbol+'</span><span>'+title+'</span></button>').join("")
+ +tabLinks.map(([key,title])=>'<button type="button" data-tab="'+key+'" class="shortcut '+(tab===key?"active":"")+'" aria-current="'+(tab===key?"page":"false")+'">'+icon(key)+'<span>'+title+'</span></button>').join("")
  +'</nav></section>';
 }
+function contactTile(symbol,label,value){
+ return '<div class="info-rail-item"><span>'+icon(symbol)+esc(label)+'</span><strong>'+(!exists(value)||/^pendiente$/i.test(String(value))?'<span class="unconfirmed">'+esc(value||"Pendiente")+'</span>':esc(value))+'</strong>'+copyBtn(value,"Copiar "+label.toLowerCase())+'</div>';
+}
 function profile(r){
- const mission=card("Misión",'<div class="copy-text">'+textBlock(r.mision)+'</div>',r.mision);
- const vision=card("Visión",'<div class="copy-text">'+textBlock(r.vision)+'</div>',r.vision);
+ const mission=card("Misión",'<div class="copy-text">'+textBlock(r.mision)+'</div>',r.mision,'mission');
+ const vision=card("Visión",'<div class="copy-text">'+textBlock(r.vision)+'</div>',r.vision,'eye');
  const extras=[["Descripción completa",r.descripcion],["Propósito",r.proposito],["Objetivo general",r.objetivo]];
  const values=card("Valores institucionales",'<div class="taglist">'+(r.valores||[]).map(v=>'<span class="tag">'+esc(v)+'</span>').join("")+'</div>',(r.valores||[]).join(", "));
  const businessRows=[
@@ -130,12 +184,10 @@ function profile(r){
  +field("Compatible con",(r.aplicacion.plataformas||[]).join(", "))
  +field("Lanzamiento",r.aplicacion.lanzamiento)
  +field("Google Play",r.aplicacion.google_play_estado)):"";
- return '<div class="profile-page"><div class="profile-topline"><div><span class="eyebrow">FICHA OFICIAL</span><h2>Información esencial</h2></div><small>Copia únicamente lo que necesites</small></div>'
- +'<div class="info-rail">'
- +'<div class="info-rail-item"><span>Correo oficial</span><strong>'+esc(r.contacto?.correo||"Pendiente")+'</strong>'+copyBtn(r.contacto?.correo,"Copiar correo")+'</div>'
- +'<div class="info-rail-item"><span>Usuario principal</span><strong>'+esc(r.contacto?.usuario||"Pendiente")+'</strong>'+copyBtn(r.contacto?.usuario,"Copiar usuario")+'</div>'
- +'<div class="info-rail-item"><span>Categoría empresarial</span><strong>'+esc(r.categoria||r.tipo||"Pendiente")+'</strong>'+copyBtn(r.categoria||r.tipo,"Copiar categoría")+'</div></div>'
- +'<div class="section-heading feature-heading"><div><h2>Misión y visión</h2><p>Textos oficiales, disponibles para copiar.</p></div></div>'
+ return '<div class="profile-page">'+heading("Información esencial")
+ +'<div class="info-rail">'+contactTile("mail","Correo oficial",r.contacto?.correo)
+ +contactTile("at","Usuario principal",r.contacto?.usuario)
+ +contactTile("tag","Categoría empresarial",r.categoria||r.tipo)+'</div>'
  +'<div class="grid-two feature-cards">'+mission+vision+'</div>'
  +'<details class="detail-group"><summary><span><strong>Información complementaria</strong><small>Datos empresariales, descripción, propósito, objetivos, valores y aplicación</small></span><span class="detail-toggle"><span class="detail-toggle-label"><span class="when-closed">Ver más</span><span class="when-open">Ocultar</span></span><span class="detail-expand" aria-hidden="true"></span></span></summary>'
  +'<div class="detail-group-body"><div class="grid-two">'
@@ -150,22 +202,24 @@ function social(r){
  const shared=card("Identidad digital común",
   field("Usuario principal",mainUser,true)
  +field("Correo principal",mainEmail,true)
- +field("Estado del correo",r.contacto?.correo_estado));
+ +field("Estado del correo",r.contacto?.correo_estado),null,"at");
  const supportEmail=r.soporte?.correo||"";
  const support=card("Soporte y atención",
   field("Canal de atención",r.soporte?.canal||"PENDIENTE")
  +(supportEmail&&supportEmail!==mainEmail?field("Correo de soporte",supportEmail,true):"")
  +field("Atención disponible",r.soporte?.atencion||"PENDIENTE")
- +field("Teléfono",r.soporte?.telefono||r.contacto?.telefono));
- return heading("Redes y contacto","Los datos compartidos aparecen una sola vez; cada red conserva su información particular.")
+ +field("Teléfono",r.soporte?.telefono||r.contacto?.telefono),null,"headset");
+ return heading("Redes y contacto","")
  +'<div class="grid-two">'+shared+support+'</div>'
- +heading("Perfiles oficiales","Abre cada plataforma o copia exclusivamente su enlace.",items.length+" redes")
+ +heading("Perfiles oficiales","",items.length+" redes")
  +(items.length?'<div class="social-grid">'+items.map(a=>{
    const identityDiff=(a.nombre&&a.nombre!==r.nombre?field("Nombre de la cuenta",a.nombre):"")
      +(a.usuario&&a.usuario!==mainUser?field("Usuario propio",a.usuario,true):"")
      +(a.correo&&a.correo!==mainEmail?field("Correo propio",a.correo,true):"");
+   const platform=norm(a.plataforma).trim();
+   const mark=["facebook","instagram","tiktok","clapper"].includes(platform)?platform:"redes";
    return '<article class="surface social-card">'
-    +'<div class="social-head"><h3>'+esc(a.plataforma)+'</h3>'+status(a.estado)+'</div>'
+    +'<div class="social-head"><h3><span class="platform '+mark+'">'+icon(mark)+'</span>'+esc(a.plataforma)+'</h3>'+status(a.estado)+'</div>'
     +'<div class="social-record">'+identityDiff
     +field("Enlace oficial",a.url,true)
     +field("Verificación en dos pasos",a.dos_pasos||"PENDIENTE")
@@ -189,7 +243,7 @@ function repoCard(kind,obj){
 }
 function repositories(r){
  const repos=r.repositorios||{},apk=r.aplicacion||{};
- return heading("Repositorios oficiales","Cada empresa puede tener su sistema y su página informativa por separado.")
+ return heading("Repositorios oficiales","")
  +'<div class="grid-two">'+repoCard("sistema",repos.sistema)+repoCard("presentacion",repos.presentacion)+'</div>'
  +(apk.descarga_url?
    heading("Descarga de la aplicación","Acceso independiente de los repositorios.")
@@ -205,25 +259,25 @@ function repositories(r){
 }
 function identity(r){
  const entries=allAssets(r);
- if(!entries.length)return heading("Identidad visual","Los logos e imágenes solo se mostrarán cuando estén registrados en el código.")+
- '<div class="empty"><strong>Identidad visual pendiente</strong>Esta empresa todavía no tiene archivos visuales publicados. No se mostrarán imágenes inventadas ni descargas vacías.</div>';
+ if(!entries.length)return heading("Identidad visual")+
+ '<div class="empty">'+icon("imagenes")+'<strong>Identidad visual pendiente</strong>Esta empresa todavía no tiene archivos visuales publicados.</div>';
  imageIndex=(imageIndex+entries.length)%entries.length;
  const chosen=entries[imageIndex];
- return heading("Identidad visual oficial","Vista previa ligera; los botones descargan el archivo original sin cambios.",entries.length+" archivos")
+ return heading("Identidad visual oficial","",entries.length+" archivos")
  +'<div class="surface asset-stage"><div class="asset-visual" id="assetVisual">'
- +'<button class="asset-step prev" data-step="-1" aria-label="Imagen anterior" type="button">‹</button>'
- +'<img src="'+esc(chosen.thumb||chosen.src)+'" data-original-src="'+esc(chosen.src)+'" alt="'+esc(chosen.nombre)+'" decoding="async" fetchpriority="high">'
+ +'<button class="asset-step prev" data-step="-1" aria-label="Imagen anterior" type="button">'+icon("left")+'</button>'
+ +'<img src="'+esc(covers.get(chosen.src)||chosen.thumb||chosen.src)+'" data-original-src="'+esc(chosen.src)+'" alt="'+esc(chosen.nombre)+'" decoding="async" fetchpriority="high">'
  +'<div class="asset-error">No se pudo cargar la imagen. '+btn("Reintentar","retry-image","small")+'</div>'
- +'<button class="asset-step next" data-step="1" aria-label="Siguiente imagen" type="button">›</button></div>'
+ +'<button class="asset-step next" data-step="1" aria-label="Siguiente imagen" type="button">'+icon("right")+'</button></div>'
  +'<div class="asset-panel"><span class="small-overline">RECURSO '+(imageIndex+1)+' / '+entries.length+'</span><h2>'+esc(chosen.nombre)+'</h2><p>'+esc(chosen.uso||"Imagen oficial de la empresa")+'</p>'
  +'<div class="asset-attributes">'+field("Resolución original",dimension(chosen))+field("Formato","PNG original")+field("Transparencia",chosen.transparente===true?"Con transparencia":chosen.transparente===false?"Con fondo":"Según el archivo original")+field("Nombre del archivo",chosen.archivo)+'</div>'
- +'<div class="asset-actions"><a class="btn primary" download="'+esc(chosen.archivo)+'" href="'+esc(chosen.src)+'">↓ Descargar PNG</a>'
- +'<button type="button" class="btn" data-preview="'+esc(chosen.src)+'">Ver tamaño original</button>'
- +'<button type="button" class="btn subtle" data-copy-png="'+esc(chosen.src)+'">Copiar PNG</button></div></div></div>'
- +heading("Todos los recursos oficiales","Selecciona una imagen para verla arriba o descarga su PNG original.")
+ +'<div class="asset-actions"><a class="btn primary" download="'+esc(chosen.archivo)+'" href="'+esc(chosen.src)+'">'+icon("download")+'Descargar PNG</a>'
+ +'<button type="button" class="btn" data-preview="'+esc(chosen.src)+'">'+icon("expand")+'Ver tamaño original</button>'
+ +'<button type="button" class="btn subtle" data-copy-png="'+esc(chosen.src)+'">'+icon("copy")+'Copiar PNG</button></div></div></div>'
+ +heading("Todos los recursos oficiales")
  +'<div class="asset-grid">'+entries.map((a,i)=>'<article class="surface asset-card '+(i===imageIndex?"chosen":"")+'"><button class="asset-card-select" type="button" data-image="'+i+'" aria-label="Ver '+esc(a.nombre)+'">'
  +'<span class="asset-card-image">'+thumbImg(r,a.src,a.nombre)+'</span><strong>'+esc(a.nombre)+'</strong><small>'+esc(dimension(a))+'</small></button>'
- +'<div class="btn-row"><button type="button" class="btn" data-image="'+i+'">Ver</button><a class="btn primary" href="'+esc(a.src)+'" download="'+esc(a.archivo)+'">↓ PNG</a></div></article>').join("")+'</div>';
+ +'<div class="btn-row"><button type="button" class="btn" data-image="'+i+'">Ver</button><a class="btn primary" href="'+esc(a.src)+'" download="'+esc(a.archivo)+'">'+icon("download")+'PNG</a></div></article>').join("")+'</div>';
 }
 const vaultKey=()=>current()?"uyc:vault:"+current().id+":v1":null;
 function hasVault(){try{return !!localStorage.getItem(vaultKey())}catch{return false}}
@@ -251,9 +305,9 @@ async function unseal(master){
 }
 function vault(r){
  const hasCrypto=!!crypto?.subtle;
- const hdr='<div class="vault-hero"><span class="vault-symbol">♙</span><div><h2>Claves generales de '+esc(r.nombre)+'</h2><p>Las contraseñas se editan por separado. Los datos se cifran en este navegador y nunca se incluyen en GitHub.</p></div></div>';
+ const hdr='<div class="vault-hero"><span class="vault-symbol">'+icon("claves")+'</span><div><h2>Claves generales de '+esc(r.nombre)+'</h2><p>Las contraseñas se editan por separado. Los datos se cifran en este navegador y nunca se incluyen en GitHub.</p></div></div>';
  if(!hasCrypto)return heading("Contraseñas protegidas")+hdr+'<p class="notice">Este navegador no permite almacenar contraseñas cifradas. Abre la página mediante HTTPS con un navegador compatible.</p>';
- const intro=heading("Caja fuerte local","Solo dos campos: contraseña del correo principal y contraseña compartida de redes sociales.");
+ const intro=heading("Caja fuerte local","");
  if(!vaultValues)return intro+hdr+'<section class="surface pad" style="margin-top:16px"><h3>'+(hasVault()?"Caja fuerte bloqueada":"Caja fuerte sin configurar")+'</h3><p class="under">'+(hasVault()?"Introduce tu clave maestra para consultar las contraseñas guardadas.":"Crea una clave maestra para guardar las contraseñas de forma cifrada únicamente en este dispositivo.")+'</p><div class="btn-row">'+btn(hasVault()?"Desbloquear":"Crear caja fuerte","vault-start","primary")+'</div></section>'
  +'<p class="vault-warning">La clave maestra no se almacena y no existe recuperación automática. Si borras los datos del navegador, también se perderán las contraseñas. Para cuentas importantes, se recomienda un gestor de contraseñas especializado.</p>';
  return intro+hdr+'<div class="grid-two" style="margin-top:18px">'
@@ -285,6 +339,7 @@ function showModal(content,wide=false){
  $("#modalBox").classList.toggle("wide",wide);
  $("#modalBody").innerHTML=content;
  $("#modalCover").hidden=false;
+ $("#modalBox").scrollTop=0;
  document.body.style.overflow="hidden";
 }
 function hideModal(){
@@ -311,18 +366,17 @@ async function writeText(value){
 const menuTargets=[["ficha","Ficha"],["imagenes","Imágenes"],["redes","Redes sociales"],["enlaces","Enlaces y repositorios"],["claves","Claves protegidas"]];
 function isDesktop(){return !!window.matchMedia?.("(min-width: 1000px)")?.matches}
 let drawerOpen=false;
-const dockLabels=[["ficha","Ficha","▤"],["imagenes","Logos","▧"],["redes","Redes","◎"],["enlaces","Enlaces","↗"],["claves","Claves","◇"]];
 function updateMenu(){
  const r=current();
  let content='<span class="menu-section-label">ESPACIO DE TRABAJO</span>'
- +'<button class="menu-link '+(!r?"selected":"")+'" data-menu-home type="button"><span class="menu-link-icon">⌂</span><span>Todas las empresas</span></button>';
+ +'<button class="menu-link '+(!r?"selected":"")+'" data-menu-home type="button"><span class="menu-link-icon">'+icon("directory")+'</span><span>Todas las empresas</span></button>';
  if(r){
   content+='<span class="menu-section-label">EMPRESA SELECCIONADA</span><div class="side-company"><strong>'+esc(r.nombre)+'</strong><small>'+esc(r.categoria||"Registro oficial")+'</small></div>'
   +'<span class="menu-section-label">CONSULTAR</span>';
-  content+=menuTargets.map(([key,label],i)=>'<button class="menu-link '+(tab===key?"selected":"")+'" type="button" data-menu-tab="'+key+'"><span class="menu-link-icon">'+["▤","▧","◎","↗","◇"][i]+'</span><span>'+label+'</span>'+(tab===key?'<span class="menu-link-active"></span>':"")+'</button>').join("");
+  content+=menuTargets.map(([key,label])=>'<button class="menu-link '+(tab===key?"selected":"")+'" type="button" data-menu-tab="'+key+'"><span class="menu-link-icon">'+icon(key)+'</span><span>'+label+'</span>'+(tab===key?'<span class="menu-link-active"></span>':"")+'</button>').join("");
  }else{
   content+='<span class="menu-section-label">EMPRESAS REGISTRADAS</span>';
-  content+=records.map(item=>'<button class="menu-link" type="button" data-menu-company="'+esc(item.id)+'"><span class="menu-link-icon">◆</span><span>'+esc(item.nombre)+'</span></button>').join("");
+  content+=records.map(item=>'<button class="menu-link" type="button" data-menu-company="'+esc(item.id)+'">'+logo(item)+'<span>'+esc(item.nombre)+'</span></button>').join("");
  }
  menuLinks.innerHTML=content;
 }
@@ -516,6 +570,7 @@ document.addEventListener("error",e=>{
 },true);
 document.addEventListener("load",e=>{
  const img=e.target;if(img?.tagName!=="IMG")return;
+ if(img.classList.contains("cover-full"))img.classList.add("loaded");
  img.closest(".asset-visual")?.classList.remove("broken");
 },true);
 document.addEventListener("selectstart",e=>{if(!e.target.closest("input,textarea"))e.preventDefault()});
