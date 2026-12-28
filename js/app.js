@@ -1,4 +1,4 @@
-/* UYC 7.0.0 · Directorio visual y fichas adaptables. */
+/* UYC 7.1.0 · Directorio visual y fichas adaptables. */
 (function(){
 "use strict";
 const store=window.UYC_STORE,editor=window.UYC_EDITOR,cloud=window.UYC_GITHUB;
@@ -15,6 +15,7 @@ function validUrl(s){
 const exists=v=>!(v===null||v===undefined||String(v).trim()==="");
 const missingText=v=>!exists(v)||/^(PENDIENTE|NO APLICA|PROPONER)$/i.test(String(v));
 const clipboardSupported=()=>!!navigator.clipboard?.writeText;
+const quickDrafts=new Map();
 let selectedId=null,tab="ficha",filter="",imageIndex=0;
 let vaultValues=null,revealed=new Set(),toastTimer,working=false;
 const homeButton=$("#brandHome"),directoryButton=$("#goDirectory"),search=$("#search"),mount=$("#app"),menuToggle=$("#menuToggle"),menuClose=$("#menuClose"),menu=$("#siteMenu"),menuBackdrop=$("#menuBackdrop"),menuLinks=$("#menuLinks"),mobileDock=$("#mobileDock");
@@ -23,6 +24,7 @@ function current(){return records.find(r=>r.id===selectedId)||null}
 function textBlock(v){return esc(v||"PENDIENTE").replace(/\n/g,"<br>")}
 // Iconos locales, sin fuentes ni dependencias externas.
 const glyphs={
+ globe:'<circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5a15 15 0 0 1 0 19 15 15 0 0 1 0-19Z"/>',
  cloud:'<path d="M6 17a5 5 0 0 1-.5-9.97 7 7 0 0 1 13.32 2.06A4 4 0 0 1 19 17h-1"/><path d="M12 21V11m-4 4 4-4 4 4"/>',
  agenda:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/>',
  palette:'<path d="M20 15a3 3 0 0 0 2-3 10 10 0 1 0-10 10 2 2 0 0 0 2-3c-1-3 1-4 3-4z"/><circle cx="7" cy="12" r=".8"/><circle cx="10" cy="7" r=".8"/><circle cx="16" cy="8" r=".8"/>',
@@ -130,6 +132,8 @@ function jump(r,key,symbol,count,single,plural){
 }
 function directoryItem(r,index){
  const id=esc(r.id),name=esc(r.nombre);
+ const website=validUrl(r.web?.url)||validUrl(r.repositorios?.presentacion?.pagina);
+ const site=website?'<a class="company-site" href="'+esc(website)+'" target="_blank" rel="noopener noreferrer" aria-label="Abrir página de '+name+' en otra pestaña" title="Abrir página de '+name+'">'+icon("globe")+'<span>Sitio web</span></a>':"";
  const controls=arranging?'<div class="move-controls"><button type="button" data-order="up" data-id="'+id+'" aria-label="Mover antes '+name+'" '+(index===0?'disabled':'')+'>↑</button><button type="button" data-order="down" data-id="'+id+'" aria-label="Mover después '+name+'" '+(index===records.length-1?'disabled':'')+'>↓</button></div>':
  iconBtn("Editar "+r.nombre,"edit",'data-edit="general" data-id="'+id+'"',"quick-edit");
  return '<article class="company-row"><div class="cover-frame">'
@@ -137,11 +141,29 @@ function directoryItem(r,index){
  +'<div class="card-content"><div class="company-row-copy"><div class="company-row-title"><h2>'+name+'</h2>'+(r.estado?status(r.estado):'')+'</div>'
  +'<p>'+esc(r.actividad_principal||r.categoria||r.tipo||"Empresa")+'</p></div>'
  +'<div class="company-row-actions"><div class="company-row-metrics">'
- +jump(r,"imagenes","imagenes",allAssets(r).length,"logo","logos")+jump(r,"redes","redes",(r.redes||[]).length,"red","redes")+'</div>'
+ +jump(r,"imagenes","imagenes",allAssets(r).length,"logo","logos")+jump(r,"redes","redes",(r.redes||[]).length,"red","redes")+site+'</div>'
  +'<button class="open-company" data-open="'+id+'" type="button">Abrir empresa'+icon("arrow")+'</button></div></div></article>';
 }
+function matchesCompany(r,query){
+ if(!query)return true;
+ const details=[r.nombre,r.nombre_corto,r.codigo,r.tipo,r.categoria,r.estado,r.descripcion,r.empresa_matriz,r.direccion_general,r.estructura_empresarial,r.actividad_principal,r.contacto?.usuario,r.contacto?.correo,r.eslogan,r.web?.url,
+  ...(r.redes||[]).flatMap(n=>[n.plataforma,n.usuario]),...(r.pendientes||[]),...(r.servicios||[])];
+ const normalized=norm(details.join(" "));
+ return query.split(/\s+/).every(word=>normalized.includes(word));
+}
+function overview(list){
+ const pending=list.filter(r=>pendingCount(r));
+ if(!pending.length||arranging)return "";
+ const count=pending.reduce((n,r)=>n+pendingCount(r),0);
+ return '<section class="up-next"><div class="next-heading"><h2>Pendientes <span>'+count+'</span></h2><button data-page="agenda" type="button">Ver agenda'+icon("arrow")+'</button></div>'
+ +'<div class="next-list">'+pending.slice(0,4).map(r=>{
+  const id=esc(r.id),n=pendingCount(r);
+  return '<article class="next-company"><button type="button" class="next-title" data-open-tab="'+id+':agenda">'+logo(r)+'<strong>'+esc(r.nombre)+'</strong><span>'+n+(n===1?' pendiente':' pendientes')+'</span></button>'
+   +taskLine(r,r.pendientes[0],0,false)+'</article>';
+ }).join("")+'</div></section>';
+}
 function directory(){
- const list=records.filter(r=>norm([r.nombre,r.nombre_corto,r.codigo,r.tipo,r.categoria,r.estado,r.descripcion,r.empresa_matriz,r.direccion_general,r.estructura_empresarial,r.actividad_principal,r.contacto?.usuario,r.contacto?.correo].join(" ")).includes(norm(filter.trim())));
+ const query=norm(filter.trim()),list=records.filter(r=>matchesCompany(r,query));
  const director=list.length&&list.every(r=>r.direccion_general===list[0].direccion_general)?list[0].direccion_general:null;
  const mode=prefs.view==="list"?"list":"grid";
  const buttons='<div class="view-toolbar">'+(records.length>1&&!filter?btn(arranging?"Listo":"Ordenar","order","small "+(arranging?"primary":"")):"")
@@ -151,7 +173,7 @@ function directory(){
  +(director?'<div class="directory-director">Dirección general <strong>'+esc(director)+'</strong></div>':'')
  +'<div id="directoryList">'+(list.length?'<div class="company-list '+(mode==="list"?"list-mode":"")+'">'+list.map(directoryItem).join("")+'</div>':
  '<div class="empty">'+icon(filter?"search":"company")+'<strong>'+(filter?'No se encontraron empresas':'Aún no hay empresas')+'</strong>'+(filter?'Prueba con otro nombre o categoría.':btn("Nueva empresa","company-new","primary"))+'</div>')+'</div>'
- +'</section>';
+ +overview(list)+'</section>';
 }
 function companyHeading(r){
  const image=store.selected(r,"portada");
@@ -241,16 +263,17 @@ function repositories(r){
  +'<div class="grid-two">'+(r.enlaces_extra||[]).map((o,i)=>card(o.nombre||"Enlace",rows(o,["nombre"])+editBtn("links","Editar","enlaces_extra",i))).join("")+'</div>';
 }
 const pendingCount=r=>r.pendientes?.length||0;
+function taskLine(r,t,i,checked){
+ const k=checked?"completados":"pendientes";
+ return '<div class="task-line'+(checked?" finished":"")+'"><label><input type="checkbox" data-task="'+k+'" data-id="'+esc(r.id)+'" data-index="'+i+'" '+(checked?"checked":"")+'><span>'+esc(t)+'</span></label>'
+ +iconBtn("Editar tarea de "+r.nombre,"edit",'data-edit="agenda" data-target="'+k+'" data-id="'+esc(r.id)+'" data-index="'+i+'"')+'</div>';
+}
 function tasks(r,global=false){
  const pending=r.pendientes||[],done=r.completados||[],total=pending.length+done.length;
- const entries=(items,checked)=>items.map((t,i)=>{
-  const k=checked?"completados":"pendientes";
-  return '<div class="task-line'+(checked?" finished":"")+'"><label><input type="checkbox" data-task="'+k+'" data-id="'+esc(r.id)+'" data-index="'+i+'" '+(checked?"checked":"")+'><span>'+esc(t)+'</span></label>'
-  +iconBtn("Editar tarea","edit",'data-edit="agenda" data-target="'+k+'" data-id="'+esc(r.id)+'" data-index="'+i+'"')+'</div>';
- }).join("");
+ const entries=(items,checked)=>items.map((t,i)=>taskLine(r,t,i,checked)).join("");
  return '<article class="surface task-board"><div class="task-title">'+(global?'<button data-open-tab="'+esc(r.id)+':agenda">'+logo(r)+esc(r.nombre)+'</button>':'<h3>Tareas</h3>')+
- '<span>'+done.length+' de '+total+' listas</span></div><progress value="'+done.length+'" max="'+(total||1)+'"></progress>'
- +entries(pending,false)+entries(done,true)+'<div class="task-bottom"><form class="quick-task" data-id="'+esc(r.id)+'"><input aria-label="Nueva tarea para '+esc(r.nombre)+'" placeholder="Añadir una tarea…" required autocomplete="off"><button class="btn primary small" type="submit">'+icon("plus")+'Añadir</button></form></div></article>';
+ '<span>'+done.length+' de '+total+' listas</span></div><progress aria-label="Avance de '+esc(r.nombre)+'" value="'+done.length+'" max="'+(total||1)+'"></progress>'
+ +entries(pending,false)+entries(done,true)+'<div class="task-bottom"><form class="quick-task" data-id="'+esc(r.id)+'"><input value="'+esc(quickDrafts.get(r.id)||"")+'" aria-label="Nueva tarea para '+esc(r.nombre)+'" placeholder="Añadir una tarea…" required autocomplete="off"><button class="btn primary small" type="submit">'+icon("plus")+'Añadir</button></form></div></article>';
 }
 function agenda(r){
  return head("Agenda","agenda","Editar agenda")+tasks(r)+head("Notas","agenda","Editar notas","notas")
@@ -359,9 +382,22 @@ function hideModal(force=false){
  $(".app-shell").inert=false;menu.inert=false;mobileDock.inert=false;document.body.style.overflow="";
  previousFocus?.focus({preventScroll:true});
 }
-function toast(message){
- clearTimeout(toastTimer);const el=$("#toast");el.textContent=message;el.hidden=false;
- toastTimer=setTimeout(()=>el.hidden=true,2700);
+function toast(message,undo){
+ const el=$("#toast");
+ if(!el.hidden&&el.querySelector("button")&&message==="Directorio sincronizado con GitHub")return;
+ clearTimeout(toastTimer);el.textContent=message;el.hidden=false;
+ const dismiss=()=>{el.hidden=true;el.replaceChildren()};
+ if(undo){
+  const rev=store.revision,action=document.createElement("button");
+  action.type="button";action.textContent="Deshacer";
+  action.onclick=async()=>{
+   clearTimeout(toastTimer);dismiss();
+   if(store.revision!==rev){toast("La información cambió. Revisa la ficha antes de continuar.");return}
+   try{await undo(rev);render();toast("Cambio deshecho")}catch(e){toast(e.message)}
+  };
+  el.append(action);
+ }
+ toastTimer=setTimeout(dismiss,undo?7000:2700);
 }
 async function writeText(value){
  try{
@@ -385,7 +421,7 @@ function openEditor(original,options={}){
    if(creation)openCompany(result.id);
    else{
     if(fromDirectory&&page==="home"){filter="";search.value=""}
-    if(options.section==="media"&&current())tab="imagenes";
+    if(options.section==="media"&&current()){tab="imagenes";saveRoute(true)}
     render();
    }
    toast(cloud.state().connected?"Guardado en el dispositivo · Pendiente de sincronizar":"Guardado en el dispositivo · Conecta GitHub para subirlo");
@@ -410,16 +446,20 @@ function cloudDialog(){
  updateCloudUI();
 }
 function cloudForm(){
- const repeat=cloud.state().last?"":'<label class="form-field">Repetir frase<input type="password" id="syncRepeat" minlength="16" required autocomplete="off"></label>';
+ const s=cloud.state();
+ const pass='<label class="form-field">Frase de cifrado para sincronizar<input id="syncPhrase" type="password" required minlength="16" autocomplete="off" placeholder="Al menos 16 caracteres"></label>';
+ const repeat=s.last?"":'<label class="form-field">Repetir frase<input type="password" id="syncRepeat" minlength="16" required autocomplete="off"></label>';
+ const signIn='<p class="sync-warning" id="syncWarning" role="alert"></p>'
+  +'<button type="submit" class="btn primary">'+icon("cloud")+'Conectar y sincronizar</button>';
+ if(s.remembered)return '<form id="syncForm" data-remembered="true" autocomplete="off"><p>Desbloquea el permiso cifrado que guardaste en este dispositivo. La sesión terminará al cerrar o recargar la página.</p>'
+ +pass+signIn+btn("Olvidar token de este dispositivo","forget-access","subtle")+'</form>';
  return '<form id="syncForm" autocomplete="off">'
- +'<p>El repositorio es público. UYC cifra las fichas, la agenda, las imágenes, la papelera y las preferencias antes de subirlas. La caja fuerte queda fuera.</p>'
- +'<div class="sync-permission">'+external("Crear token en GitHub",githubPermissionLink,"small")+'<p>En <b>Only select repositories</b>, elige solo <b>UYC</b>. Deja <b>Contents</b> en <b>Read and write</b>. Guarda el token en tu gestor de contraseñas.</p></div>'
+ +'<p>UYC cifra tus cambios antes de subirlos. La ficha pública permanece igual. La caja fuerte de contraseñas queda fuera.</p>'
+ +'<div class="sync-permission">'+external("Crear token en GitHub",githubPermissionLink,"small")+'<p>En <b>Only select repositories</b>, elige solo <b>UYC</b> y asigna <b>Contents → Read and write</b>.</p></div>'
  +'<label class="form-field">Token de GitHub para UYC<input id="syncAccess" type="password" required autocomplete="off" placeholder="github_pat_…" spellcheck="false" autocapitalize="off"></label>'
- +'<label class="form-field">Frase de cifrado para sincronizar<input id="syncPhrase" type="password" required minlength="16" autocomplete="off" placeholder="Al menos 16 caracteres"></label>'
- +'<small>Crea una frase larga y única la primera vez. Usa la misma en tus otros dispositivos. Si la pierdes, no podrás descifrar la copia.</small>'
- +repeat+'<p class="sync-warning" id="syncWarning" role="alert"></p>'
- +'<button type="submit" class="btn primary">'+icon("cloud")+'Conectar y sincronizar</button>'
- +'<small>El acceso dura hasta cerrar o recargar la página. El token y la frase no se guardan en UYC ni se incluyen en el repositorio.</small></form>';
+ +pass+'<small>Usa la misma frase en todos tus dispositivos. Guárdala en un lugar seguro. Si la pierdes, no podrás descifrar la copia.</small>'
+ +repeat+'<label class="remember-access"><input type="checkbox" id="syncRemember"><span>Recordar token cifrado en este dispositivo<small>Solo para dispositivos propios. Al volver, bastará tu frase de cifrado mientras el token sea válido.</small></span></label>'
+ +signIn+'<small>La frase nunca se guarda. El token queda fuera del repositorio y de las copias de seguridad.</small></form>';
 }
 function updateCloudUI(){
  const s=cloud.state(),title=s.text;
@@ -441,16 +481,19 @@ function updateCloudUI(){
    +btn("Desconectar","disconnect","subtle")+'</div>';
  }else if(s.connected){
   node.innerHTML='<p>Mientras esta conexión esté abierta, UYC subirá los cambios cifrados automáticamente. La caja fuerte permanece en este dispositivo.</p>'
-  +'<div class="btn-row">'+btn("Sincronizar ahora","sync","primary")+btn("Desconectar","disconnect")+'</div>';
- }else if(!$("#syncForm")){
+  +'<div class="btn-row">'+btn("Sincronizar ahora","sync","primary")+btn("Desconectar","disconnect")+'</div>'
+  +(s.remembered?btn("Olvidar token de este dispositivo","forget-access","subtle"):"")
+  +(s.last?external("Ver última versión sincronizada","https://github.com/novaprimegt-coder/UYC/commit/"+s.last.head,"small"):"");
+ }else if(!$("#syncForm")||($("#syncForm").dataset.remembered==="true")!==s.remembered){
   node.innerHTML=cloudForm();
   $("#syncForm").onsubmit=async e=>{
    e.preventDefault();
    const input=$("#syncAccess"),pass=$("#syncPhrase"),repeat=$("#syncRepeat"),notice=$("#syncWarning");
    notice.textContent="";
    if(repeat&&pass.value!==repeat.value){notice.textContent="Las frases no coinciden.";repeat.focus();return}
-   const action=cloud.connect(input.value.trim(),pass.value);
-   input.value=pass.value="";if(repeat)repeat.value="";
+   const action=cloud.connect(input?.value.trim()||"",pass.value,!!$("#syncRemember")?.checked);
+   if(input)input.value="";
+   pass.value="";if(repeat)repeat.value="";
    await action;
    $("#syncTitle")?.scrollIntoView({block:"nearest"});
   };
@@ -563,21 +606,43 @@ function render(){
  const body=selected?companyHeading(selected)+'<div class="content-in">'+({ficha:profile,imagenes:identity,redes:social,enlaces:repositories,agenda,claves:vault}[tab]||profile)(selected)+'</div>':page==="home"?directory():workspacePage();
  mount.innerHTML=(store.notice?'<p class="notice">'+esc(store.notice)+'</p>':"")+body;
 }
-function goHome(target="home"){
- closeSiteMenu();selectedId=null;page=["agenda","trash"].includes(target)?target:"home";tab="ficha";filter=search.value="";arranging=false;imageIndex=0;vaultValues=null;revealed.clear();render();window.scrollTo(0,0)
+function saveRoute(replace=false){
+ const path=current()?"#empresa/"+current().id+"/"+tab:page==="agenda"?"#agenda":page==="trash"?"#papelera":"";
+ if(location.hash===path)return;
+ history[replace?"replaceState":"pushState"](null,"",location.pathname+location.search+path);
 }
-function openCompany(id){
+function loadRoute(){
+ if(!ready)return;
+ if(!$("#modalCover").hidden){
+  hideModal();
+  if(!$("#modalCover").hidden){saveRoute(true);return}
+ }
+ const parts=location.hash.slice(1).split("/");
+ const r=parts[0]==="empresa"&&records.find(r=>r.id===parts[1]);
+ if(r)openCompany(r.id,parts[2],true);
+ else goHome(parts[0]==="agenda"?"agenda":parts[0]==="papelera"?"trash":"home",true);
+}
+function goHome(target="home",replace=false){
+ closeSiteMenu();selectedId=null;page=["agenda","trash"].includes(target)?target:"home";tab="ficha";filter=search.value="";arranging=false;imageIndex=0;vaultValues=null;revealed.clear();
+ saveRoute(replace);render();window.scrollTo(0,0);
+}
+function openCompany(id,which="ficha",replace=false){
  if(!records.some(r=>r.id===id))return;
  closeSiteMenu();
- if(selectedId!==id){vaultValues=null;revealed.clear();}
- selectedId=id;page="home";arranging=false;tab="ficha";imageIndex=0;filter="";search.value="";
- render();window.scrollTo(0,0);
+ vaultValues=null;revealed.clear();
+ selectedId=id;page="home";arranging=false;tab=Object.hasOwn(sectionTitles,which)?which:"ficha";imageIndex=0;filter=search.value="";
+ saveRoute(replace);render();window.scrollTo(0,0);
 }
 function openTab(which){
- if(!sectionTitles[which])return;
+ if(!Object.hasOwn(sectionTitles,which))return;
  closeSiteMenu();
- tab=which;render();window.scrollTo({top:0,behavior:"instant"});
+ if(which!=="claves"){vaultValues=null;revealed.clear()}
+ tab=which;saveRoute();render();window.scrollTo({top:0,behavior:"instant"});
 }
+window.addEventListener("hashchange",loadRoute);
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden&&vaultValues){vaultValues=null;revealed.clear();if($("#vaultEdit"))hideModal(true);render()}
+});
 async function submitVault(form){
  if(working)return;working=true;
  const submit=$('[type="submit"]',form);if(submit)submit.disabled=true;
@@ -621,15 +686,27 @@ async function copyPng(source){
 }
 async function changeTask(id,key,index,text){
  const r=records.find(r=>r.id===id);if(!r)return;
+ if(!text&&(!["pendientes","completados"].includes(key)||!Number.isInteger(index)||!r[key]?.[index]))return;
  const draft=store.clone(r);
  if(text){(draft.pendientes??=[]).push(text)}
  else{
   const [task]=draft[key].splice(index,1);
   (draft[key==="pendientes"?"completados":"pendientes"]??=[]).push(task);
  }
- try{records=(await store.save(r,draft)).records;render();toast(text?"Tarea añadida":key==="pendientes"?"Tarea completada":"Tarea reabierta")}
+ try{
+  records=(await store.save(r,draft)).records;
+  if(text&&quickDrafts.get(id)?.trim()===text)quickDrafts.delete(id);
+  render();
+  toast(text?"Tarea añadida":key==="pendientes"?"Tarea completada":"Tarea reabierta",async rev=>{
+   records=(await store.save(r,r,{},rev)).records;
+  });
+ }
  catch(e){if(!text)render();toast(e.message)}
 }
+document.addEventListener("input",e=>{
+ const task=e.target.closest(".quick-task");
+ if(task)quickDrafts.set(task.dataset.id,e.target.value);
+});
 document.addEventListener("change",e=>{
  const {task,id,index}=e.target.dataset;
  if(task)changeTask(id,task,Number(index));
@@ -664,7 +741,7 @@ document.addEventListener("click",async event=>{
  const menuHome=el.closest("[data-menu-home]");if(menuHome){goHome();return}
  const menuTab=el.closest("[data-menu-tab]");if(menuTab){openTab(menuTab.dataset.menuTab);return}
  const menuCompany=el.closest("[data-menu-company]");if(menuCompany){openCompany(menuCompany.dataset.menuCompany);return}
- const tileTab=el.closest("[data-open-tab]");if(tileTab){const [id,targetTab]=String(tileTab.dataset.openTab||"").split(":");openCompany(id);if(sectionTitles[targetTab])openTab(targetTab);return}
+ const tileTab=el.closest("[data-open-tab]");if(tileTab){const [id,targetTab]=String(tileTab.dataset.openTab||"").split(":");openCompany(id,targetTab);return}
  const download=el.closest("a[download]");
  if(download){
   const path=download.getAttribute("href");
@@ -702,13 +779,17 @@ document.addEventListener("click",async event=>{
  case "company-edit":if(current())openEditor(current(),{section:({imagenes:"media",redes:"social",enlaces:"links",agenda:"agenda",claves:"security"})[tab]||"general"});break;
  case "company-delete":{
   const r=current();if(!r||!confirm("¿Mover «"+r.nombre+"» a la papelera del directorio? Podrás restaurarla después."))return;
-  try{records=await store.modify(r.id,"delete");goHome();toast("Empresa en la papelera")}catch(e){toast(e.message)}break;
+  try{records=await store.modify(r.id,"delete");goHome();toast("Empresa en la papelera",async()=>{records=await store.modify(r.id,"restore")})}catch(e){toast(e.message)}break;
  }
  case "personalize":preferences();break;
  case "backup":closeSiteMenu();backupDialog();break;
  case "github":cloudDialog();break;
  case "sync":cloud.sync();break;
  case "disconnect":cloud.disconnect();break;
+ case "forget-access":
+  if(confirm("¿Quitar el token cifrado de este navegador? Conserva tu token y tu frase para volver a conectar. La copia en GitHub se mantendrá.")){
+   cloud.forget();if(!cloud.state().remembered)toast("Token local eliminado");
+  }break;
  case "remote-choice":case "local-choice":{
   const useRemote=action.dataset.action==="remote-choice";
   if(!confirm(useRemote?"¿Sustituir los datos de este dispositivo por la copia de GitHub? Se perderán los cambios locales sin subir.":"¿Reemplazar el directorio de GitHub con la versión de este dispositivo? Los demás dispositivos recibirán esta versión."))break;
@@ -751,7 +832,7 @@ window.addEventListener("storage",async e=>{
 });
 window.addEventListener("beforeunload",e=>{if($(".uyc-editor")?.dirty||cloud.state().connected&&cloud.state().dirty){e.preventDefault();e.returnValue=""}});
 darkQuery.addEventListener?.("change",()=>{if(prefs.theme==="auto")render()});
-search.addEventListener("input",e=>{filter=e.target.value;selectedId=null;arranging=false;page="home";vaultValues=null;revealed.clear();tab="ficha";render()});
+search.addEventListener("input",e=>{filter=e.target.value;selectedId=null;arranging=false;page="home";vaultValues=null;revealed.clear();tab="ficha";saveRoute();render()});
 $("#closeModal").addEventListener("click",hideModal);
 $("#modalCover").addEventListener("click",e=>{if(e.target.id==="modalCover")hideModal()});
 document.addEventListener("keydown",e=>{
@@ -806,5 +887,5 @@ document.addEventListener("touchmove",e=>{if(e.touches?.length>1)e.preventDefaul
 document.addEventListener("keydown",e=>{
  if((e.ctrlKey||e.metaKey)&&["=","+","-","0"].includes(e.key))e.preventDefault();
 },{capture:true});
-store.init().then(()=>{records=store.records();ready=true;render()}).catch(()=>{mount.textContent="No se pudo abrir el directorio. Recarga la página."});
+store.init().then(()=>{records=store.records();ready=true;loadRoute()}).catch(()=>{mount.textContent="No se pudo abrir el directorio. Recarga la página."});
 })();

@@ -1,9 +1,10 @@
-/* UYC 7 · Sincronización de un único directorio privado sobre la rama de datos.
-   El permiso de escritura y la clave de cifrado permanecen en memoria. */
+/* UYC 7.1 · Sincronización de un único directorio privado sobre la rama de datos.
+   Solo se recuerda el permiso si el usuario lo pide, cifrado en el dispositivo. */
 (function(){
 "use strict";
 const store=window.UYC_STORE,repo="novaprimegt-coder/UYC",branch="uyc-datos";
 const root="https://api.github.com/repos/"+repo,manifest="directorio.uyc",marker="uyc:github:checkpoint:v1";
+const devicePermission="uyc:github:encrypted-permission:v1";
 const events=new EventTarget(),enc=new TextEncoder(),dec=new TextDecoder();
 const random=n=>crypto.getRandomValues(new Uint8Array(n));
 const validSHA=s=>typeof s==="string"&&/^[a-f0-9]{40}$/.test(s);
@@ -28,7 +29,7 @@ function state(){
  const last=checkpoint(),dirty=pending();
  const code=conflict?"conflict":busy?"busy":failed?"error":dirty?"pending":session?"synced":last?"locked":"off";
  const text={off:"Conectar GitHub",locked:"Reconectar GitHub",pending:session?"Cambios pendientes":"Pendiente de subir",busy:"Sincronizando…",synced:"Sincronizado",conflict:"Revisar versiones",error:"Revisar conexión"}[code];
- return {code,text,dirty,connected:!!session,busy,failed,last,conflict:conflict?.info||null};
+ return {code,text,dirty,connected:!!session,busy,failed,last,remembered:!!savedPermission(),conflict:conflict?.info||null};
 }
 function update(){events.dispatchEvent(new Event("status"))}
 function json(v){return enc.encode(JSON.stringify(v))}
@@ -52,6 +53,27 @@ async function open(key,tag,bytes){
  try{
   return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes.slice(0,12),additionalData:enc.encode("UYC/1/"+tag)},key,bytes.subarray(12)));
  }catch{error("No se pudo descifrar la copia. Comprueba la frase de sincronización y la integridad del archivo.")}
+}
+function savedPermission(){
+ try{return localStorage.getItem(devicePermission)}catch{return null}
+}
+async function rememberPermission(token,phrase){
+ const salt=random(16),key=await derive(phrase,salt);
+ const box=await seal(key,devicePermission,enc.encode(token));
+ localStorage.setItem(devicePermission,b64(salt)+"."+b64(box));
+}
+async function unlockPermission(phrase){
+ try{
+  const [salt,box]=savedPermission().split(".").map(v=>Uint8Array.from(atob(v),c=>c.charCodeAt(0)));
+  check(salt.length===16);
+  return dec.decode(await open(await derive(phrase,salt),devicePermission,box));
+ }catch{error("No se pudo desbloquear el permiso local. Revisa tu frase o elimina el permiso guardado e introduce el token otra vez.")}
+}
+function forget(){
+ if(busy)return;
+ try{localStorage.removeItem(devicePermission);failed=""}
+ catch{failed="El navegador no permitió quitar el permiso local."}
+ update();
 }
 async function api(token,path,method="GET",body,raw=false){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
@@ -176,10 +198,11 @@ async function reconcile(remote,revision){
  const doc=remote.data.document;
  conflict={remote,stamp:store.stamp,info:{count:Object.keys(doc.upserts).filter(k=>!doc.deleted.includes(k)).length,date:remote.data.date,local:store.records().length}};
 }
-async function connect(token,phrase){
+async function connect(token,phrase,savePermission=false){
  if(session||busy)return;
  await run(async()=>{
   if(window.top!==window.self)error("Abre UYC en una pestaña propia antes de conectar GitHub.");
+  if(!token&&savedPermission())token=await unlockPermission(phrase);
   if(!/^github_pat_[a-zA-Z0-9_]+$/.test(token))error("Usa un token específico de GitHub para UYC (fine-grained).");
   if(phrase.trim().length<16||phrase===token)error("Usa una frase de cifrado distinta al token y de al menos 16 caracteres.");
   const revision=store.revision,h=await head(token);
@@ -187,6 +210,10 @@ async function connect(token,phrase){
   const key=remote.key||await derive(phrase,remote.salt);
   session={token,key,salt:remote.salt,remote};
   try{await reconcile(remote,revision)}catch(e){session=null;throw e}
+  if(savePermission){
+   try{await rememberPermission(token,phrase)}
+   catch{failed="Conexión activa. El navegador no permitió recordar el permiso en este dispositivo."}
+  }
  });
 }
 async function sync(){
@@ -223,9 +250,9 @@ function recheck(){
 window.addEventListener("online",recheck);
 document.addEventListener("visibilitychange",recheck);
 window.addEventListener("storage",e=>{
- if(e.key===marker)update();
+ if(e.key===marker||e.key===devicePermission)update();
  if(e.key===store.signal&&session&&!busy&&!conflict)queue(950);
 });
 setInterval(()=>{if(session&&!failed)recheck()},120000);
-window.UYC_GITHUB={events,state,connect,sync,resolve,disconnect};
+window.UYC_GITHUB={events,state,connect,sync,resolve,disconnect,forget};
 })();

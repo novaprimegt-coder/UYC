@@ -1,4 +1,4 @@
-/* UYC 7.0 · Almacén de trabajo y validación de copias. La caja fuerte queda separada. */
+/* UYC 7.1 · Almacén de trabajo y validación de copias. La caja fuerte queda separada. */
 (function(){
 "use strict";
 const base=window.UYC_RECORDS, legacyKey="uyc:records:manual:v1", signal="uyc:workspace:changed",fallback="uyc:workspace:v2";
@@ -39,8 +39,7 @@ function activeList(s,trash=false){
  return [...ids].filter(id=>!s.purged.includes(id)&&s.deleted.includes(id)===trash)
   .map(id=>own(s.upserts,id)?s.upserts[id]:base.find(r=>r.id===id)).filter(Boolean);
 }
-function upgradeDirectory(s){
- if(s.orgVersion===1)return s;
+function upgradeLegacy(s){
  for(const seed of base){
   const r=s.upserts[seed.id];
   if(!r||!seed.estructura_empresarial)continue;
@@ -53,7 +52,28 @@ function upgradeDirectory(s){
    if(r.seguridad?.politica?.endsWith("La caja fuerte local es la única sección editable de UYC."))r.seguridad.politica=seed.seguridad.politica;
   }
  }
- s.orgVersion=1;
+}
+// La migración solo afecta a los cuatro registros precargados en 7.0.
+// Una ficha creada después puede volver a usar el mismo identificador.
+function upgradeDirectory(s){
+ if(s.orgVersion===2)return s;
+ if(s.orgVersion!==1)upgradeLegacy(s);
+ const retired=new Set(["crulox","novaprime-gt","zoryvo","agronex-gt"]);
+ const fields=new Set(["id","nombre","tipo","categoria","actividad_principal","direccion_general","modelo_administracion","estructura_empresarial"]);
+ for(const id of retired){
+  const r=s.upserts[id];
+  if(!r)continue;
+  const name=String(r.nombre).toLowerCase().replace(/[^a-z0-9]/g,"");
+  if(name!==id.replace(/-/g,"")){retired.delete(id);continue}
+  const custom=Object.keys(r).some(k=>!fields.has(k)&&!(k==="pendientes"&&id==="agronex-gt"&&r[k]?.length===1&&r[k][0]==="Definir la actividad específica de Agronex GT."));
+  if(custom){
+   // Conservar en la papelera cualquier información agregada por el usuario.
+   if(!s.deleted.includes(id))s.deleted.push(id);
+   retired.delete(id);
+  }else delete s.upserts[id];
+ }
+ for(const key of ["order","deleted","purged"])s[key]=s[key].filter(id=>!retired.has(id));
+ s.orgVersion=2;
  return s;
 }
 function adopt(next){
@@ -66,7 +86,12 @@ async function init(){
  try{
   const loaded=await snapshot()||legacy();
   if(loaded.version!==2||!loaded.files||!loaded.upserts||!Array.isArray(loaded.deleted))fail("Archivo inválido");
+  const migrate=loaded.orgVersion!==2&&(Object.keys(loaded.upserts).length||loaded.order.length||loaded.deleted.length||loaded.purged.length);
   adopt(loaded);
+  if(migrate){
+   try{await commit(nextState(),state.revision)}
+   catch{notice="Se aplicó la actualización en memoria. Guarda una copia del directorio antes de cerrar esta pestaña."}
+  }
  }catch{readonly=true;notice="No se pudo abrir tu archivo local. Se muestra el directorio inicial en modo de lectura para proteger tus cambios."}
 }
 const changed="El archivo cambió en otra pestaña. Vuelve a abrirlo antes de guardar.";
@@ -116,6 +141,8 @@ function uniqueId(text){
 }
 async function save(original,draft,files={},revision=state.revision){
  if(!draft.nombre?.trim())fail("Escribe el nombre de la empresa.");
+ const businessName=s=>s.trim().replace(/\s+/g," ").toLocaleLowerCase("es");
+ if((!original||businessName(original.nombre)!==businessName(draft.nombre))&&activeList(state).some(r=>r.id!==original?.id&&businessName(r.nombre)===businessName(draft.nombre)))fail("Ya hay una empresa con ese nombre. Edita su ficha o elige otro nombre.");
  if(original&&!activeList(state).some(r=>r.id===original.id))fail("La empresa ya no está en el directorio.");
  const next=nextState(),id=original?.id||uniqueId(draft.nombre);
  next.upserts[id]=clone({...draft,id});

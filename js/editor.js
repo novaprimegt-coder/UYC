@@ -1,4 +1,4 @@
-/* UYC 7.0 · Formularios por secciones y gestión de imágenes. */
+/* UYC 7.1 · Formularios por secciones y gestión de imágenes. */
 (function(){
 "use strict";
 const store=window.UYC_STORE,own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);

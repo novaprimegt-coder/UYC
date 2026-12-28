@@ -2,7 +2,15 @@
 
 [Entrar en UYC](https://novaprimegt-coder.github.io/UYC/)
 
-El directorio público reúne NovaVision GT, TaskFlow, CruLox, NovaPrime GT, ZORYVO y Agronex GT. Se administran de manera independiente bajo la dirección general de Jóse Manuel Cruz López. Agronex GT tiene pendiente definir su actividad. La clasificación describe la organización de las marcas y proyectos.
+El directorio público contiene exclusivamente NovaVision GT y TaskFlow. Ambas se administran de manera independiente bajo la dirección general de Jóse Manuel Cruz López.
+
+## Accesos directos
+
+- [NovaVision GT](https://novaprimegt-coder.github.io/UYC/#empresa/novavisiongt/ficha)
+- [TaskFlow](https://novaprimegt-coder.github.io/UYC/#empresa/taskflow/ficha)
+- [Agenda de las dos empresas](https://novaprimegt-coder.github.io/UYC/#agenda)
+
+El inicio muestra la próxima tarea de cada empresa. Puedes marcarla como hecha y deshacer la acción. Cada apartado tiene un enlace propio. Al restaurar una copia de la versión anterior se retiran las cuatro fichas precargadas que ya no forman parte del directorio. Las que tengan contenido adicional quedan en la papelera para su recuperación. La migración no bloquea la creación de empresas en el futuro.
 
 ## Editar una ficha
 
@@ -17,7 +25,7 @@ Puedes gestionar los datos institucionales, la identidad visual, redes, contacto
 3. Introduce el token únicamente en la página oficial de UYC. Elige una frase de cifrado larga y única de al menos 16 caracteres. Consérvala en un lugar seguro. Para abrir la copia en otro dispositivo necesitas esa misma frase y acceso autorizado al repositorio.
 4. Pulsa **Conectar y sincronizar**. Comprueba que aparezca **Sincronizado** antes de salir. Durante la sesión UYC envía automáticamente los cambios guardados y consulta las nuevas versiones al volver a la página y periódicamente mientras está visible.
 
-El acceso y la clave de cifrado se mantienen en memoria. Tras cerrar o recargar la página, vuelve a conectar para continuar. Sin conexión se conserva la copia de trabajo en el navegador. Si los dos dispositivos cambiaron desde la última sincronización, descarga una copia local y elige qué versión completa mantener. La sincronización no mezcla fichas automáticamente.
+La sesión termina al cerrar o recargar la página. Por defecto, el token solo permanece en memoria. La opción **Recordar token cifrado en este dispositivo** guarda una copia cifrada del token en ese navegador. Así puedes desbloquearlo con tu frase mientras sea válido. Evítala en equipos compartidos. **Olvidar token** elimina la copia local. La frase nunca se almacena y el token no se incluye en las copias ni en GitHub. Sin conexión se conserva la copia de trabajo en el navegador. Si los dos dispositivos cambiaron desde la última sincronización, descarga una copia local y elige qué versión completa mantener. La sincronización no mezcla fichas automáticamente.
 
 ## Datos públicos y privados
 

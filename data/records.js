@@ -558,48 +558,5 @@ window.UYC_RECORDS = [
     "estructura_empresarial": "Empresa independiente",
     "direccion_general": "Jóse Manuel Cruz López",
     "modelo_administracion": "Identidad, organización, recursos y control operativo propios, sin sociedad matriz."
-  },
-  {
-    "id": "crulox",
-    "nombre": "CruLox",
-    "tipo": "Marca",
-    "categoria": "Comercialización de productos y servicios digitales",
-    "actividad_principal": "Comercialización de productos y servicios digitales.",
-    "estructura_empresarial": "Empresa independiente",
-    "direccion_general": "Jóse Manuel Cruz López",
-    "modelo_administracion": "Identidad, organización, recursos y control operativo propios, sin sociedad matriz."
-  },
-  {
-    "id": "novaprime-gt",
-    "nombre": "NovaPrime GT",
-    "tipo": "Marca",
-    "categoria": "Comercio electrónico",
-    "actividad_principal": "Comercio electrónico.",
-    "estructura_empresarial": "Empresa independiente",
-    "direccion_general": "Jóse Manuel Cruz López",
-    "modelo_administracion": "Identidad, organización, recursos y control operativo propios, sin sociedad matriz."
-  },
-  {
-    "id": "zoryvo",
-    "nombre": "ZORYVO",
-    "tipo": "Plataforma",
-    "categoria": "Plataforma de videos cortos",
-    "actividad_principal": "Plataforma de videos cortos.",
-    "estructura_empresarial": "Empresa independiente",
-    "direccion_general": "Jóse Manuel Cruz López",
-    "modelo_administracion": "Identidad, organización, recursos y control operativo propios, sin sociedad matriz."
-  },
-  {
-    "id": "agronex-gt",
-    "nombre": "Agronex GT",
-    "tipo": "Marca independiente",
-    "categoria": "Actividad específica pendiente de definir",
-    "actividad_principal": "Actividad específica pendiente de definir.",
-    "pendientes": [
-      "Definir la actividad específica de Agronex GT."
-    ],
-    "estructura_empresarial": "Empresa independiente",
-    "direccion_general": "Jóse Manuel Cruz López",
-    "modelo_administracion": "Identidad, organización, recursos y control operativo propios, sin sociedad matriz."
   }
 ];
