@@ -1,22 +1,39 @@
-/* UYC 5.8.0 · Directorio visual y fichas adaptables. */
+/* UYC 6.0.0 · Directorio visual y fichas adaptables. */
 (function(){
 "use strict";
-let records=window.UYC_EDITOR?window.UYC_EDITOR.records():(Array.isArray(window.UYC_RECORDS)?window.UYC_RECORDS:[]);
+const store=window.UYC_STORE,editor=window.UYC_EDITOR;
+let records=[],prefs={},page="home",arranging=false,ready=false;
+const darkQuery=window.matchMedia("(prefers-color-scheme:dark)");
 const $=(q,context=document)=>context.querySelector(q);
 const esc=s=>String(s===null||s===undefined?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-const validUrl=s=>typeof s==="string"&&/^https?:\/\/[^\s]+$/i.test(s)?s:null;
+function validUrl(s){
+ if(typeof s!=="string"||!/^(https?:\/\/|www\.)/i.test(s))return null;
+ try{const u=new URL(/^www\./i.test(s)?"https://"+s:s);if(!u.username&&!u.password&&["https:","http:"].includes(u.protocol))return u.href}catch{}
+ return null;
+}
 const exists=v=>!(v===null||v===undefined||String(v).trim()==="");
 const missingText=v=>!exists(v)||/^(PENDIENTE|NO APLICA|PROPONER)$/i.test(String(v));
 const clipboardSupported=()=>!!navigator.clipboard?.writeText;
 let selectedId=null,tab="ficha",filter="",imageIndex=0;
 let vaultValues=null,revealed=new Set(),toastTimer,working=false;
 const homeButton=$("#brandHome"),directoryButton=$("#goDirectory"),search=$("#search"),mount=$("#app"),menuToggle=$("#menuToggle"),menuClose=$("#menuClose"),menu=$("#siteMenu"),menuBackdrop=$("#menuBackdrop"),menuLinks=$("#menuLinks"),mobileDock=$("#mobileDock");
-const sectionTitles={ficha:"Ficha empresarial",imagenes:"Identidad visual",redes:"Redes y contacto",enlaces:"Repositorios y enlaces",claves:"Claves protegidas"};
+const sectionTitles={agenda:"Agenda",ficha:"Ficha empresarial",imagenes:"Identidad visual",redes:"Redes y contacto",enlaces:"Repositorios y enlaces",claves:"Claves protegidas"};
 function current(){return records.find(r=>r.id===selectedId)||null}
 function textBlock(v){return esc(v||"PENDIENTE").replace(/\n/g,"<br>")}
 // Iconos locales, sin fuentes ni dependencias externas.
 const glyphs={
+ agenda:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/>',
+ palette:'<path d="M20 15a3 3 0 0 0 2-3 10 10 0 1 0-10 10 2 2 0 0 0 2-3c-1-3 1-4 3-4z"/><circle cx="7" cy="12" r=".8"/><circle cx="10" cy="7" r=".8"/><circle cx="16" cy="8" r=".8"/>',
+ list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.3M3 12h.3M3 18h.3"/>',
+ order:'<path d="M7 4v16M3 8l4-4 4 4m6 12V4m-4 12 4 4 4-4"/>',
+ backup:'<path d="M3 7h18v13H3zM3 7l3-4h12l3 4M9 11h6M12 15v6m-3-3 3 3 3-3"/>',
+ restore:'<path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v5l3 2"/>',
+ upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',
+ device:'<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M9 21h6m-3-3v3m-4-10 3 3 5-6"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',
+ moon:'<path d="M20.8 14.8A9.2 9.2 0 0 1 9.2 3.2a9.2 9.2 0 1 0 11.6 11.6Z"/>',
+ check:'<path d="m4 12 5 5L20 6"/>',
  headset:'<path d="M3 14v-2a9 9 0 0 1 18 0v5a4 4 0 0 1-4 4h-5"/><rect x="3" y="11" width="4" height="7" rx="1.5"/><rect x="17" y="11" width="4" height="7" rx="1.5"/>',
  facebook:'<path fill="currentColor" stroke="none" d="M14 22v-9h3l.5-3.5H14v-2c0-1.1.5-1.8 1.8-1.8H18V2.4c-1-.2-2-.3-3.1-.3-3.3 0-5.1 2-5.1 5.2v2.2H6.5V13h3.3v9Z"/>',
  instagram:'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.4"/><circle cx="17.6" cy="6.6" r=".5"/>',
@@ -47,7 +64,7 @@ const glyphs={
  search:'<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>'
 };
 function icon(name){return glyphs[name]?'<svg aria-hidden="true" class="icon" viewBox="0 0 24 24">'+glyphs[name]+'</svg>':""}
-const actionIcons={"company-new":"plus","company-edit":"edit","company-delete":"trash","vault-start":"claves","vault-edit":"edit","vault-lock":"claves","vault-delete":"trash"};
+const actionIcons={backup:"backup",personalize:"palette",export:"download",import:"upload",manage:"imagenes",order:"order","company-new":"plus","company-edit":"edit","company-delete":"trash","vault-start":"claves","vault-edit":"edit","vault-lock":"claves","vault-delete":"trash"};
 function btn(label,action,style=""){return '<button class="btn '+style+'" type="button" data-action="'+esc(action)+'"'+(action==="company-delete"?' title="'+esc(label)+'"':'')+'>'+icon(actionIcons[action])+'<span>'+esc(label)+'</span></button>'}
 function external(label,link,style=""){
  const url=validUrl(link);
@@ -71,41 +88,26 @@ function field(label,value,canCopy=false){
 function card(title,body,copyValue=null,symbol=""){
  return '<section class="surface pad"><div class="card-heading"><h3>'+icon(symbol)+esc(title)+'</h3>'+(copyValue===null?"":copyBtn(copyValue))+'</div>'+body+'</section>';
 }
-function imageSource(r,kind="cuadrado"){
- const candidate=r.visual?.[kind]||r.imagenes?.[kind];
- if(candidate)return candidate;
- if(r.id==="taskflow")return kind==="hero"?"assets/taskflow/image1.png":"assets/taskflow/image4.png";
- return null;
+
+function iconBtn(label,symbol,attrs,style=""){
+ return '<button type="button" class="icon-button '+style+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" '+attrs+'>'+icon(symbol)+'</button>';
 }
-function previewSource(r,source){
- if(!source)return null;
- if(r.id==="taskflow"){
-  const m=source.match(/(?:^|\/)image([1-8])\.png$/);
-  if(m)return "assets/taskflow/optimized/thumb-image"+m[1]+".webp";
- }
- return r.visual?.miniaturas?.[source]||source;
+function editBtn(section,label="Editar",target="",index=-1){
+ return '<button type="button" class="section-edit" data-edit="'+section+'" data-target="'+target+'" data-index="'+index+'">'+icon("edit")+esc(label)+'</button>';
 }
-function thumbImg(r,source,alt,extra=""){
- if(!source)return "";
- const thumb=previewSource(r,source);
- return '<img src="'+esc(thumb)+'" data-original-src="'+esc(source)+'" decoding="async" loading="lazy" draggable="false" alt="'+esc(alt)+'" '+extra+'>';
+function head(title,section,label,target){
+ return '<div class="section-heading"><h2>'+esc(title)+'</h2>'+editBtn(section,label,target)+'</div>';
+}
+function labelFor(key){return String(prefs["tab_"+key]||editor.tabNames[key])}
+function initials(r){return esc((r.nombre||"?").trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join("").toUpperCase())}
+const allAssets=r=>r?store.assets(r):[];
+function thumbImg(r,source,alt){
+ const asset=allAssets(r).find(a=>a.src===source);
+ return '<img src="'+esc(asset?.thumb||source)+'" data-original-src="'+esc(source)+'" decoding="async" loading="lazy" draggable="false" alt="'+esc(alt)+'">';
 }
 function logo(r){
- const source=imageSource(r);
- return '<span class="company-mark">'+(source?thumbImg(r,source,"Logo de "+r.nombre):esc((r.nombre||"??").slice(0,2).toUpperCase()))+'</span>';
-}
-function allAssets(r){
- if(!r)return [];
- if(r.id==="taskflow"){
-  const files=["image2.png","image3.png","image4.png","image5.png","image6.png","image1.png","image7.png","image8.png"];
-  const ids=[2,3,4,5,6,1,7,8],dims=[[256,384],[1254,1254],[1254,1254],[2172,724],[1254,1254],[1672,941],[1254,1254],[1254,1254]];
-  const filenames=["TaskFlow_logo-principal_256x384.png","TaskFlow_logo-secundario_1254x1254.png","TaskFlow_logo-cuadrado_1254x1254.png","TaskFlow_logo-horizontal_2172x724.png","TaskFlow_isotipo_1254x1254.png","TaskFlow_arte-hero_1672x941.png","TaskFlow_variante-complementaria-A_1254x1254.png","TaskFlow_variante-complementaria-B_1254x1254.png"];
-  return (r.activos||[]).map((a,i)=>({nombre:a.nombre,uso:a.uso,src:"assets/taskflow/"+files[i],thumb:"assets/taskflow/optimized/thumb-image"+ids[i]+".webp",archivo:filenames[i],ancho:dims[i][0],alto:dims[i][1],transparente:i!==5})).filter(x=>x.src);
- }
- return (r.activos||[]).filter(a=>a.src||a.archivo).map(a=>{
-  const src=a.src||a.archivo;
-  return {nombre:a.nombre||"Recurso gráfico",uso:a.uso||"",src,thumb:a.thumb||a.miniatura||src,archivo:a.filename||src.split("/").pop(),ancho:a.w||a.ancho||null,alto:a.h||a.alto||null,transparente:a.transparent??a.transparente??null};
- });
+ const a=store.selected(r,"logo");
+ return '<span class="company-mark">'+(a?thumbImg(r,a.src,"Logo de "+r.nombre):initials(r))+'</span>';
 }
 function dimension(a){return a.ancho&&a.alto?a.ancho+" × "+a.alto+" px":"Original sin dimensiones registradas"}
 function officialAsset(src){return !!(current()&&allAssets(current()).some(a=>a.src===src))}
@@ -113,171 +115,168 @@ const covers=new Map([
  ["assets/taskflow/image1.png","assets/taskflow/optimized/portada.webp"],
  ["assets/novavisiongt/arte-hero.png","assets/novavisiongt/optimized/portada.webp"]
 ]);
-function cover(r,assets,index){
- const art=assets.find(a=>a.transparente===false&&a.ancho>a.alto)||assets.find(a=>a.src===imageSource(r,"hero"));
- if(!art){
-  const initials=(r.nombre||"?").trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join("").toUpperCase();
-  return '<span class="cover-monogram" aria-hidden="true">'+esc(initials)+'</span>';
- }
+
+function cover(r,index){
+ const art=store.selected(r,"portada");
+ if(!art)return '<span class="cover-monogram" aria-hidden="true">'+initials(r)+'</span>';
  const preview=esc(art.thumb||art.src),source=esc(covers.get(art.src)||art.src);
  const loading=index<2?'loading="eager"':'loading="lazy"';
  return '<img class="cover-thumb" '+loading+' alt="" src="'+preview+'">'
  +(preview===source?'':'<img class="cover-full" '+loading+' fetchpriority="low" decoding="async" alt="" src="'+source+'">');
 }
+function jump(r,key,symbol,count,single,plural){
+ return '<button type="button" data-open-tab="'+esc(r.id)+':'+key+'" aria-label="Ver '+plural+' de '+esc(r.nombre)+'">'+icon(symbol)+count+' '+(count===1?single:plural)+'</button>';
+}
 function directoryItem(r,index){
- const assets=allAssets(r),socials=(r.redes||[]).length,id=esc(r.id),name=esc(r.nombre);
- return '<article class="company-row">'
- +'<button class="company-cover" data-open="'+id+'" type="button" aria-label="Abrir ficha de '+name+'">'+cover(r,assets,index)+'</button>'
- +'<div class="company-row-copy"><div class="company-row-title"><h2>'+name+'</h2>'+status(r.estado)+'</div>'
+ const id=esc(r.id),name=esc(r.nombre);
+ const controls=arranging?'<div class="move-controls"><button type="button" data-order="up" data-id="'+id+'" aria-label="Mover antes '+name+'" '+(index===0?'disabled':'')+'>↑</button><button type="button" data-order="down" data-id="'+id+'" aria-label="Mover después '+name+'" '+(index===records.length-1?'disabled':'')+'>↓</button></div>':
+ iconBtn("Editar "+r.nombre,"edit",'data-edit="general" data-id="'+id+'"',"quick-edit");
+ return '<article class="company-row"><div class="cover-frame">'
+ +'<button class="company-cover" data-open="'+id+'" type="button" aria-label="Abrir ficha de '+name+'">'+cover(r,index)+'</button>'+controls+'</div>'
+ +'<div class="card-content"><div class="company-row-copy"><div class="company-row-title"><h2>'+name+'</h2>'+status(r.estado)+'</div>'
  +'<p>'+esc(r.categoria||r.tipo||"Empresa")+'</p></div>'
  +'<div class="company-row-actions"><div class="company-row-metrics">'
- +'<button data-open-tab="'+id+':imagenes" aria-label="Ver logos de '+name+'" type="button">'+icon("imagenes")+assets.length+' '+(assets.length===1?"logo":"logos")+'</button>'
- +'<button data-open-tab="'+id+':redes" aria-label="Ver redes de '+name+'" type="button">'+icon("redes")+socials+' '+(socials===1?"red":"redes")+'</button></div>'
- +'<button class="open-company" data-open="'+id+'" type="button">Abrir empresa'+icon("arrow")+'</button></div>'
- +'</article>';
+ +jump(r,"imagenes","imagenes",allAssets(r).length,"logo","logos")+jump(r,"redes","redes",(r.redes||[]).length,"red","redes")+'</div>'
+ +'<button class="open-company" data-open="'+id+'" type="button">Abrir empresa'+icon("arrow")+'</button></div></div></article>';
 }
 function directory(){
- const list=records.filter(r=>norm([r.nombre,r.tipo,r.categoria,r.estado,r.descripcion].join(" ")).includes(norm(filter)));
- return '<section class="directory-view">'
- +'<header class="directory-header"><div><span class="eyebrow">'+icon("directory")+'Directorio</span>'
- +'<h1>Mis empresas <span class="directory-counter">'+list.length+'</span></h1></div>'
- +btn("Nueva empresa","company-new","primary")+'</header>'
- +'<div id="directoryList">'+(list.length?'<div class="company-list">'+list.map(directoryItem).join("")+'</div>':
- '<div class="empty">'+icon(filter?"search":"company")+'<strong>'+(filter?'No se encontraron empresas':'Aún no hay empresas')+'</strong>'+(filter?'Prueba con otro nombre o categoría.':'Selecciona «Nueva empresa» para añadir la primera ficha.')+'</div>')+'</div>'
- +'</section>';
+ const list=records.filter(r=>norm([r.nombre,r.nombre_corto,r.codigo,r.tipo,r.categoria,r.estado,r.descripcion,r.empresa_matriz,r.contacto?.usuario,r.contacto?.correo].join(" ")).includes(norm(filter.trim())));
+ const mode=prefs.view==="list"?"list":"grid";
+ const buttons='<div class="view-toolbar">'+(records.length>1&&!filter?btn(arranging?"Listo":"Ordenar","order","small "+(arranging?"primary":"")):"")
+ +'<div class="view-switch">'+["grid","list"].map(x=>iconBtn(x==="grid"?"Ver tarjetas":"Ver lista",x==="grid"?"directory":"list",'data-view="'+x+'" aria-pressed="'+(mode===x)+'"')).join("")+'</div></div>';
+ return '<section class="directory-view"><header class="directory-header"><div><span class="eyebrow">'+icon("directory")+esc(prefs.eyebrow||"Directorio")+'</span>'
+ +'<h1>'+esc(prefs.title||"Mis empresas")+' <span class="directory-counter">'+list.length+'</span></h1></div>'+buttons+'</header>'
+ +'<div id="directoryList">'+(list.length?'<div class="company-list '+(mode==="list"?"list-mode":"")+'">'+list.map(directoryItem).join("")+'</div>':
+ '<div class="empty">'+icon(filter?"search":"company")+'<strong>'+(filter?'No se encontraron empresas':'Aún no hay empresas')+'</strong>'+(filter?'Prueba con otro nombre o categoría.':btn("Nueva empresa","company-new","primary"))+'</div>')+'</div>'
+ +'<p class="mobile-storage">'+icon("device")+'Los cambios se guardan solo en este navegador.</p></section>';
 }
-const tabLinks=[["ficha","Ficha"],["imagenes","Logos"],["redes","Redes"],["enlaces","Enlaces"],["claves","Claves"]];
 function companyHeading(r){
- return '<section class="company-header">'
- +'<div class="company-banner"><div class="company-banner-main">'+logo(r)+'<div class="company-identity"><div class="company-title"><h1>'+esc(r.nombre)+'</h1>'+status(r.estado)+'</div>'
- +'<p>'+esc(r.tipo||r.categoria||"Registro UYC")+'</p>'+(r.empresa_matriz?'<p class="parent-affiliation">'+icon("company")+esc(r.empresa_matriz)+'</p>':"")+'</div></div>'
+ const image=store.selected(r,"portada");
+ return '<section class="company-header"><div class="company-banner">'
+ +(image?'<div class="profile-art" aria-hidden="true">'+cover(r,0)+'</div>':'')
+ +'<div class="company-banner-main">'+logo(r)+'<div class="company-identity"><div class="company-title"><h1>'+esc(r.nombre)+'</h1>'+status(r.estado)+'</div>'
+ +'<p>'+esc(r.tipo||r.categoria||"Empresa")+'</p>'+(r.empresa_matriz?'<p class="parent-affiliation">'+icon("company")+esc(r.empresa_matriz)+'</p>':"")+'</div></div>'
  +'<div class="uyc-company-actions">'+btn("Editar información","company-edit","primary")+btn("Eliminar empresa","company-delete","uyc-danger")+'</div></div>'
  +'<nav class="company-shortcuts" aria-label="Información de '+esc(r.nombre)+'">'
- +tabLinks.map(([key,title])=>'<button type="button" data-tab="'+key+'" class="shortcut '+(tab===key?"active":"")+'" aria-current="'+(tab===key?"page":"false")+'">'+icon(key)+'<span>'+title+'</span></button>').join("")
+ +Object.keys(editor.tabNames).map(key=>'<button type="button" data-tab="'+key+'" class="shortcut '+(tab===key?"active":"")+'" aria-current="'+(tab===key?"page":"false")+'">'+icon(key)+'<span>'+esc(labelFor(key))+'</span></button>').join("")
  +'</nav></section>';
+}
+function readable(value){
+ if(typeof value==="boolean")return value?"Sí":"No";
+ return Array.isArray(value)?value.join(" · "):value;
+}
+function rows(o,hidden=[]){
+ return Object.entries(o||{}).filter(([k,v])=>!store.protectedKey(k)&&!hidden.includes(k)&&exists(readable(v))).map(([k,v])=>{
+  const raw=readable(v),url=validUrl(raw);
+  return field(editor.label(k),raw,true)+(url?'<a class="row-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Abrir enlace '+icon("external")+'</a>':"");
+ }).join("");
+}
+function customRows(list){
+ return (list||[]).map(o=>field(o.nombre||"Dato",o.valor,true)+(validUrl(o.valor)?external("Abrir",o.valor,"small"):"")).join("");
+}
+function more(label,description,body){
+ return '<details class="detail-group"><summary><span><strong>'+esc(label)+'</strong><small>'+esc(description)+'</small></span><span class="detail-toggle"><span class="detail-expand" aria-hidden="true"></span></span></summary><div class="detail-group-body"><div class="grid-two">'+body+'</div></div></details>';
 }
 function contactTile(symbol,label,value){
  return '<div class="info-rail-item"><span>'+icon(symbol)+esc(label)+'</span><strong>'+(!exists(value)||/^pendiente$/i.test(String(value))?'<span class="unconfirmed">'+esc(value||"Pendiente")+'</span>':esc(value))+'</strong>'+copyBtn(value,"Copiar "+label.toLowerCase())+'</div>';
 }
+
 function profile(r){
- const mission=card("Misión",'<div class="copy-text">'+textBlock(r.mision)+'</div>',r.mision,'mission');
- const vision=card("Visión",'<div class="copy-text">'+textBlock(r.vision)+'</div>',r.vision,'eye');
- const extras=[["Descripción completa",r.descripcion],["Propósito",r.proposito],["Objetivo general",r.objetivo]];
- const values=card("Valores institucionales",'<div class="taglist">'+(r.valores||[]).map(v=>'<span class="tag">'+esc(v)+'</span>').join("")+'</div>',(r.valores||[]).join(", "));
- const businessRows=[
-  ["Nombre corto",r.nombre_corto],
-  ["Estado empresarial",r.estado],
-  ["Actividad principal",r.actividad_principal],
-  ["Empresa matriz",r.empresa_matriz],
-  ["Razón social",r.razon_social],
-  ["Fecha de creación",r.fecha_creacion],
-  ["Fecha de lanzamiento",r.fecha_lanzamiento],
-  ["Eslogan",r.eslogan]
- ].filter(([,value])=>value);
- const business=businessRows.length&&(r.actividad_principal||r.razon_social||r.fecha_creacion||r.fecha_lanzamiento||r.eslogan||r.nombre_corto)
-  ?card("Datos empresariales",businessRows.map(([label,value])=>field(label,value)).join(""))
-  :"";
- const app=r.aplicacion?card("Información de la aplicación",
-  field("Versión actual",r.aplicacion.version)
- +field("Compilación",r.aplicacion.compilacion)
- +field("Disponibilidad",r.aplicacion.disponibilidad)
- +field("Compatible con",(r.aplicacion.plataformas||[]).join(", "))
- +field("Lanzamiento",r.aplicacion.lanzamiento)
- +field("Google Play",r.aplicacion.google_play_estado)):"";
- return '<div class="profile-page">'+heading("Información esencial")
+ const business={...r,codigo:r.codigo||r.id};
+ const excluded=["id","activos","visual","imagenes","galeria","mision","vision","valores","servicios","descripcion","proposito","objetivo","contacto","soporte","repositorios","web","aplicacion","cuentas","identidad","seguridad","redes","pendientes","completados","notas","informacion_adicional","secciones","enlaces_extra"];
+ const paragraphs=["descripcion","proposito","objetivo"].filter(k=>r[k]).map(k=>card(editor.label(k),'<div class="copy-text">'+textBlock(r[k])+'</div>',r[k])).join("");
+ const services=(r.servicios||[]).map(v=>'<li>'+esc(v)+'</li>').join("");
+ const values=(r.valores||[]).map(x=>'<span class="tag">'+esc(x)+'</span>').join("");
+ const mission=["mision","vision"].map((k,i)=>card(editor.label(k),'<div class="copy-text">'+(r[k]?textBlock(r[k]):"Pendiente de registrar")+'</div>'+editBtn("institution","Editar "+editor.label(k).toLowerCase(),k),r[k],i?"eye":"mission")).join("");
+ return '<div class="profile-page">'+head("Información esencial","general","Editar datos")
  +'<div class="info-rail">'+contactTile("mail","Correo oficial",r.contacto?.correo)
  +contactTile("at","Usuario principal",r.contacto?.usuario)
  +contactTile("tag","Categoría empresarial",r.categoria||r.tipo)+'</div>'
- +'<div class="grid-two feature-cards">'+mission+vision+'</div>'
- +'<details class="detail-group"><summary><span><strong>Información complementaria</strong><small>Datos empresariales, descripción, propósito, objetivos, valores y aplicación</small></span><span class="detail-toggle"><span class="detail-toggle-label"><span class="when-closed">Ver más</span><span class="when-open">Ocultar</span></span><span class="detail-expand" aria-hidden="true"></span></span></summary>'
- +'<div class="detail-group-body"><div class="grid-two">'
- +extras.map(([label,body])=>card(label,'<div class="copy-text">'+textBlock(body)+'</div>',body)).join("")
- +business+values+(app||"")
- +(r.servicios?.length?card("Servicios",'<div class="copy-text">'+r.servicios.map(x=>'<p>'+esc(x)+'</p>').join("")+'</div>'):"")
- +(r.informacion_adicional?.length?card("Información adicional",r.informacion_adicional.map(x=>field(x.nombre||"Información",x.valor,true)).join("")):"")
- +'</div></div></details></div>';
+ +'<div class="grid-two feature-cards">'+mission+'</div>'
+ +more("Información complementaria","Datos empresariales, objetivos, servicios y valores",
+ card("Datos empresariales",rows(business,excluded)+editBtn("general"))+paragraphs
+ +card("Valores institucionales",'<div class="taglist">'+values+'</div>'+editBtn("institution","Editar valores","valores"))
+ +card("Servicios",'<ul class="services">'+services+'</ul>'+editBtn("institution","Editar servicios","servicios"))
+ +(r.aplicacion?card("Aplicación",rows(r.aplicacion)+editBtn("app")):""))
+ +more("Identidad de marca","Nombres, estilo y colores",card("Identidad",rows(r.identidad)+editBtn("brand","Editar identidad","identidad")))
+ +head("Campos propios","custom","Añadir o editar")
+ +'<div class="grid-two">'+(r.informacion_adicional?.length?card("Información adicional",customRows(r.informacion_adicional)):"")
+ +(r.secciones||[]).map((section,i)=>card(section.titulo||"Apartado",customRows(section.campos)+editBtn("custom","Editar apartado","secciones",i))).join("")+'</div>'
+ +(!r.secciones?.length&&!r.informacion_adicional?.length?'<p class="hint">Puedes crear apartados con tus propios títulos y campos.</p>':"")+'</div>';
 }
 function social(r){
- const items=r.redes||[],mainUser=r.contacto?.usuario||"",mainEmail=r.contacto?.correo||"";
- const shared=card("Identidad digital común",
-  field("Usuario principal",mainUser,true)
- +field("Correo principal",mainEmail,true)
- +field("Estado del correo",r.contacto?.correo_estado),null,"at");
- const supportEmail=r.soporte?.correo||"";
- const support=card("Soporte y atención",
-  field("Canal de atención",r.soporte?.canal||"PENDIENTE")
- +(supportEmail&&supportEmail!==mainEmail?field("Correo de soporte",supportEmail,true):"")
- +field("Atención disponible",r.soporte?.atencion||"PENDIENTE")
- +field("Teléfono",r.soporte?.telefono||r.contacto?.telefono),null,"headset");
- return heading("Redes y contacto","")
- +'<div class="grid-two">'+shared+support+'</div>'
- +heading("Perfiles oficiales","",items.length+" redes")
- +(items.length?'<div class="social-grid">'+items.map(a=>{
-   const identityDiff=(a.nombre&&a.nombre!==r.nombre?field("Nombre de la cuenta",a.nombre):"")
-     +(a.usuario&&a.usuario!==mainUser?field("Usuario propio",a.usuario,true):"")
-     +(a.correo&&a.correo!==mainEmail?field("Correo propio",a.correo,true):"");
-   const platform=norm(a.plataforma).trim();
+ const items=r.redes||[];
+ return head("Redes y contacto","contact","Editar contacto")
+ +'<div class="grid-two">'+card("Contacto principal",rows(r.contacto)||"Pendiente",null,"at")
+ +card("Soporte y atención",rows(r.soporte)||"Pendiente",null,"headset")+'</div>'
+ +head("Perfiles sociales","social","Gestionar redes","redes")
+ +(items.length?'<div class="social-grid">'+items.map((a,i)=>{
+   const platform=norm(a.plataforma).trim(),name=a.plataforma||a.nombre||"Red social";
    const mark=["facebook","instagram","tiktok","clapper"].includes(platform)?platform:"redes";
-   return '<article class="surface social-card">'
-    +'<div class="social-head"><h3><span class="platform '+mark+'">'+icon(mark)+'</span>'+esc(a.plataforma)+'</h3>'+status(a.estado)+'</div>'
-    +'<div class="social-record">'+identityDiff
-    +field("Enlace oficial",a.url,true)
-    +field("Verificación en dos pasos",a.dos_pasos||"PENDIENTE")
-    +'</div><div class="social-actions"><span class="social-action-spacer" aria-hidden="true"></span>'+external("Abrir "+a.plataforma,a.url,"primary")+'</div></article>';
-  }).join("")+'</div>'
-  :'<div class="empty"><strong>Sin redes registradas</strong>Puedes añadir cuentas mediante «Editar información».</div>');
-}
-function repoCard(kind,obj){
- const badge=kind==="sistema"?"01 · REPOSITORIO DEL SISTEMA":"02 · REPOSITORIO DE PRESENTACIÓN";
- const label=kind==="sistema"?"Sistema o programa":"Página demostrativa o informativa";
- if(!obj||!obj.url)return '<div class="surface pad repo-card"><span class="repo-badge">'+badge+'</span><h3>'+label+'</h3><p>Pendiente de registrar mediante «Editar información».</p></div>';
- const site=obj.pagina?field("Página de presentación",obj.pagina,true):"";
- const spec=obj.version?field("Versión",obj.version):"";
- const date=obj.actualizacion?field("Última actualización",obj.actualizacion):"";
- return '<article class="surface pad repo-card"><span class="repo-badge">'+badge+'</span><h3>'+label+'</h3>'
- +'<p>'+esc(obj.descripcion||"Repositorio oficial de la empresa")+'</p>'
- +'<strong>'+esc(obj.nombre||"Repositorio GitHub")+'</strong>'
- +field("Repositorio GitHub",obj.url,true)
- +spec+date+site
- +'<div class="repo-actions">'+external("Abrir repositorio",obj.url,"primary")+(obj.pagina?external("Ver página",obj.pagina):"")+'</div></article>';
+   return '<article class="surface social-card"><div class="social-head"><h3><span class="platform '+mark+'">'+icon(mark)+'</span>'+esc(name)+'</h3>'+status(a.estado)+'</div>'
+    +'<div class="social-record">'+rows(a,["plataforma","estado","url"])+field("Enlace oficial",a.url,true)
+    +'</div><div class="social-actions">'+editBtn("social","Editar","redes",i)+external("Abrir "+name,a.url,"primary")+'</div></article>';
+  }).join("")+'</div>':'<div class="empty"><strong>Sin redes registradas</strong>'+editBtn("social","Añadir red social")+'</div>')
+ +more("Cuentas de servicios","Correos, usuarios y enlaces", (r.cuentas||[]).map((o,i)=>card(o.nombre||"Cuenta",rows(o,["nombre"])+editBtn("brand","Editar cuenta","cuentas",i))).join("")+editBtn("brand","Gestionar cuentas","cuentas"))
+ +more("Estados de seguridad","Verificación en dos pasos y observaciones",card("Seguridad",rows(r.seguridad)+editBtn("security","Editar estados")));
 }
 function repositories(r){
- const repos=r.repositorios||{},apk=r.aplicacion||{};
- return heading("Repositorios oficiales","")
- +'<div class="grid-two">'+repoCard("sistema",repos.sistema)+repoCard("presentacion",repos.presentacion)+'</div>'
- +(apk.descarga_url?
-   heading("Descarga de la aplicación","Acceso independiente de los repositorios.")
-   +'<div class="grid-two"><section class="surface pad download-panel"><div><h3>Aplicación descargable</h3><p class="under">Instalador oficial de '+esc(r.nombre)+'.</p></div>'
-   +field("Enlace de descarga",apk.descarga_url,true)
-   +'<div class="card-actions">'+external("Abrir descarga oficial",apk.descarga_url,"primary")+'</div></section></div>':"")
- +((r.pendientes?.length||r.notas?.length)?
- '<details class="detail-group notes-group"><summary><span><strong>Notas y seguimiento</strong><small>Consulta los asuntos pendientes y las observaciones adicionales.</small></span><span class="detail-toggle"><span class="detail-toggle-label"><span class="when-closed">Ver notas</span><span class="when-open">Ocultar</span></span><span class="detail-expand" aria-hidden="true"></span></span></summary>'
- +'<div class="detail-group-body"><div class="grid-two">'
- +(r.pendientes?.length?card("Pendientes",'<div class="copy-text">'+[...new Set(r.pendientes)].map((x,i)=>'<p><strong>'+String(i+1)+'.</strong> '+esc(x)+'</p>').join("")+'</div>'):"")
- +(r.notas?.length?card("Observaciones",'<div class="copy-text">'+[...new Set(r.notas)].map((x,i)=>'<p><strong>'+String(i+1)+'.</strong> '+esc(x)+'</p>').join("")+'</div>'):"")
- +'</div></div></details>':"");
+ const repos=r.repositorios||{},app=r.aplicacion||{};
+ return head("Repositorios","links","Editar repositorios","repositorios")
+ +'<div class="grid-two">'+["sistema","presentacion"].map(key=>{
+  const o=repos[key]||{},title=key==="sistema"?"Sistema o programa":"Página de presentación";
+  return card(title,rows(o,["url","pagina"])+(o.url?field("Repositorio GitHub",o.url,true):'<p>Repositorio pendiente</p>')+(o.pagina?field("Página publicada",o.pagina,true):"")
+  +'<div class="repo-actions">'+(o.url?external("Abrir repositorio",o.url,"primary"):"")+(o.pagina?external("Ver página",o.pagina):"")+'</div>',null,"enlaces");
+ }).join("")+'</div>'
+ +head("Sitio web y aplicación","links","Editar web","web")
+ +'<div class="grid-two">'+card("Página web",(r.web?.url?external("Abrir sitio",r.web.url,"primary"):"")+rows(r.web),null,"external")+
+ card("Aplicación o sistema",(app.descarga_url?external("Descarga oficial",app.descarga_url,"primary"):"")+rows(app)+editBtn("app","Editar aplicación"),null,"download")+'</div>'
+ +head("Otros enlaces","links","Gestionar enlaces","enlaces_extra")
+ +'<div class="grid-two">'+(r.enlaces_extra||[]).map((o,i)=>card(o.nombre||"Enlace",rows(o,["nombre"])+editBtn("links","Editar","enlaces_extra",i))).join("")+'</div>';
+}
+const pendingCount=r=>r.pendientes?.length||0;
+function tasks(r,global=false){
+ const pending=r.pendientes||[],done=r.completados||[],total=pending.length+done.length;
+ const entries=(items,checked)=>items.map((t,i)=>{
+  const k=checked?"completados":"pendientes";
+  return '<div class="task-line'+(checked?" finished":"")+'"><label><input type="checkbox" data-task="'+k+'" data-id="'+esc(r.id)+'" data-index="'+i+'" '+(checked?"checked":"")+'><span>'+esc(t)+'</span></label>'
+  +iconBtn("Editar tarea","edit",'data-edit="agenda" data-target="'+k+'" data-id="'+esc(r.id)+'" data-index="'+i+'"')+'</div>';
+ }).join("");
+ return '<article class="surface task-board"><div class="task-title">'+(global?'<button data-open-tab="'+esc(r.id)+':agenda">'+logo(r)+esc(r.nombre)+'</button>':'<h3>Tareas</h3>')+
+ '<span>'+done.length+' de '+total+' listas</span></div><progress value="'+done.length+'" max="'+(total||1)+'"></progress>'
+ +entries(pending,false)+entries(done,true)+'<div class="task-bottom"><form class="quick-task" data-id="'+esc(r.id)+'"><input aria-label="Nueva tarea para '+esc(r.nombre)+'" placeholder="Añadir una tarea…" required autocomplete="off"><button class="btn primary small" type="submit">'+icon("plus")+'Añadir</button></form></div></article>';
+}
+function agenda(r){
+ return head("Agenda","agenda","Editar agenda")+tasks(r)+head("Notas","agenda","Editar notas","notas")
+ +'<div class="surface pad">'+((r.notas||[]).map((note,i)=>'<div class="note">'+textBlock(note)+editBtn("agenda","Editar","notas",i)+'</div>').join("")||'<p>Sin notas.</p>')+'</div>';
+}
+function workspacePage(){
+ const trash=page==="trash",list=trash?store.trash():records;
+ return '<div class="workspace-page"><h1>'+ (trash?"Papelera":"Agenda") +'</h1><p class="hint">'+(trash?"Puedes restaurar una empresa con su información e imágenes. La caja fuerte se conserva por separado.":"Marca las tareas completadas o añade nuevas por empresa.")+'</p>'
+ +(list.length?'<div class="'+(trash?"bin-list":"grid-two")+'">'+list.map(r=>trash?'<div class="surface bin-line">'+logo(r)+'<strong>'+esc(r.nombre)+'</strong><button class="btn" data-recover="'+esc(r.id)+'">'+icon("restore")+'Restaurar</button>'+iconBtn("Eliminar definitivamente","trash",'data-purge="'+esc(r.id)+'"',"uyc-danger")+'</div>':tasks(r,true)).join("")+'</div>':
+ '<div class="empty">'+icon(trash?"trash":"agenda")+'<strong>'+(trash?"Papelera vacía":"Crea una empresa para organizar tus tareas")+'</strong></div>')+'</div>';
 }
 function identity(r){
  const entries=allAssets(r);
- if(!entries.length)return heading("Identidad visual")+
- '<div class="empty">'+icon("imagenes")+'<strong>Identidad visual pendiente</strong>Esta empresa todavía no tiene archivos visuales publicados.</div>';
+ if(!entries.length)return head("Identidad visual","media","Añadir imágenes")+
+ '<div class="empty">'+icon("imagenes")+'<strong>Identidad visual pendiente</strong>Elige un logo y una portada desde tu dispositivo.<br>'+editBtn("media","Gestionar imágenes")+'</div>';
  imageIndex=(imageIndex+entries.length)%entries.length;
  const chosen=entries[imageIndex];
- return heading("Identidad visual oficial","",entries.length+" archivos")
+ return head("Identidad visual","media","Gestionar imágenes")
  +'<div class="surface asset-stage"><div class="asset-visual" id="assetVisual">'
  +'<button class="asset-step prev" data-step="-1" aria-label="Imagen anterior" type="button">'+icon("left")+'</button>'
  +'<img src="'+esc(covers.get(chosen.src)||chosen.thumb||chosen.src)+'" data-original-src="'+esc(chosen.src)+'" alt="'+esc(chosen.nombre)+'" decoding="async" fetchpriority="high">'
  +'<div class="asset-error">No se pudo cargar la imagen. '+btn("Reintentar","retry-image","small")+'</div>'
  +'<button class="asset-step next" data-step="1" aria-label="Siguiente imagen" type="button">'+icon("right")+'</button></div>'
  +'<div class="asset-panel"><span class="small-overline">RECURSO '+(imageIndex+1)+' / '+entries.length+'</span><h2>'+esc(chosen.nombre)+'</h2><p>'+esc(chosen.uso||"Imagen oficial de la empresa")+'</p>'
- +'<div class="asset-attributes">'+field("Resolución original",dimension(chosen))+field("Formato","PNG original")+field("Transparencia",chosen.transparente===true?"Con transparencia":chosen.transparente===false?"Con fondo":"Según el archivo original")+field("Nombre del archivo",chosen.archivo)+'</div>'
- +'<div class="asset-actions"><a class="btn primary" download="'+esc(chosen.archivo)+'" href="'+esc(chosen.src)+'">'+icon("download")+'Descargar PNG</a>'
+ +'<div class="asset-attributes">'+field("Resolución original",dimension(chosen))+field("Formato",chosen.format+" original")+field("Transparencia",chosen.transparente===true?"Con transparencia":chosen.transparente===false?"Con fondo":"Según el archivo original")+field("Nombre del archivo",chosen.archivo)+'</div>'
+ +'<div class="asset-actions"><a class="btn primary" download="'+esc(chosen.archivo)+'" href="'+esc(chosen.src)+'">'+icon("download")+'Descargar '+esc(chosen.format)+'</a>'
  +'<button type="button" class="btn" data-preview="'+esc(chosen.src)+'">'+icon("expand")+'Ver tamaño original</button>'
- +'<button type="button" class="btn subtle" data-copy-png="'+esc(chosen.src)+'">'+icon("copy")+'Copiar PNG</button></div></div></div>'
+ +'<button type="button" class="btn subtle" data-copy-png="'+esc(chosen.src)+'">'+icon("copy")+'Copiar imagen</button></div></div></div>'
  +heading("Todos los recursos oficiales")
  +'<div class="asset-grid">'+entries.map((a,i)=>'<article class="surface asset-card '+(i===imageIndex?"chosen":"")+'"><button class="asset-card-select" type="button" data-image="'+i+'" aria-label="Ver '+esc(a.nombre)+'">'
  +'<span class="asset-card-image">'+thumbImg(r,a.src,a.nombre)+'</span><strong>'+esc(a.nombre)+'</strong><small>'+esc(dimension(a))+'</small></button>'
- +'<div class="btn-row"><button type="button" class="btn" data-image="'+i+'">Ver</button><a class="btn primary" href="'+esc(a.src)+'" download="'+esc(a.archivo)+'">'+icon("download")+'PNG</a></div></article>').join("")+'</div>';
+ +'<div class="btn-row"><button type="button" class="btn" data-image="'+i+'">Ver</button><a class="btn primary" href="'+esc(a.src)+'" download="'+esc(a.archivo)+'">'+icon("download")+esc(a.format)+'</a></div></article>').join("")+'</div>';
 }
 const vaultKey=()=>current()?"uyc:vault:"+current().id+":v1":null;
 function hasVault(){try{return !!localStorage.getItem(vaultKey())}catch{return false}}
@@ -334,19 +333,25 @@ function editForm(){
  +'<label class="form-field">Contraseña general de redes<input type="password" name="redes" autocomplete="off" value="'+esc(vaultValues?.redes||"")+'"></label>'
  +'<div class="btn-row"><button class="btn primary" type="submit">Actualizar cifrado</button>'+btn("Cancelar","modal-close")+'</div></form>';
 }
+
+let previousFocus=null;
 function showModal(content,wide=false){
- $("#modalBox").classList.remove("uyc-edit-modal");
- $("#modalBox").classList.toggle("wide",wide);
+ previousFocus=document.activeElement;
+ const box=$("#modalBox");box.className="modal"+(wide?" wide":"");
  $("#modalBody").innerHTML=content;
  $("#modalCover").hidden=false;
- $("#modalBox").scrollTop=0;
- document.body.style.overflow="hidden";
+ $(".app-shell").inert=true;menu.inert=true;mobileDock.inert=true;document.body.style.overflow="hidden";box.scrollTop=0;
+ $("#closeModal").focus({preventScroll:true});
 }
-function hideModal(){
- $("#modalBox").classList.remove("uyc-edit-modal");
- $("#modalCover").hidden=true;
- $("#modalBody").innerHTML="";
- document.body.style.overflow="";
+function hideModal(force=false){
+ if($("#modalCover").hidden)return;
+ const form=$(".uyc-editor");
+ if(force!==true&&form?.busy)return;
+ if(force!==true&&form?.dirty&&!confirm("¿Descartar los cambios sin guardar?"))return;
+ form?.dispose?.();
+ $("#modalCover").hidden=true;$("#modalBody").replaceChildren();$("#modalBox").className="modal";
+ $(".app-shell").inert=false;menu.inert=false;mobileDock.inert=false;document.body.style.overflow="";
+ previousFocus?.focus({preventScroll:true});
 }
 function toast(message){
  clearTimeout(toastTimer);const el=$("#toast");el.textContent=message;el.hidden=false;
@@ -363,54 +368,124 @@ async function writeText(value){
   toast("Copiado al portapapeles");
  }catch{toast("No se pudo copiar en este navegador")}
 }
-const menuTargets=[["ficha","Ficha"],["imagenes","Imágenes"],["redes","Redes sociales"],["enlaces","Enlaces y repositorios"],["claves","Claves protegidas"]];
-function isDesktop(){return !!window.matchMedia?.("(min-width: 1000px)")?.matches}
+
+function openEditor(original,options={}){
+ closeSiteMenu();
+ const creation=!original,fromDirectory=!selectedId;
+ let editorNode;
+ try{
+  editorNode=editor.form(original,result=>{
+   records=result.records;hideModal(true);
+   if(creation)openCompany(result.id);
+   else{
+    if(fromDirectory&&page==="home"){filter="";search.value=""}
+    if(options.section==="media"&&current())tab="imagenes";
+    render();
+   }
+   toast("Cambios guardados en este dispositivo");
+  },hideModal,options);
+ }catch(e){toast(e.message);return}
+ showModal("",true);$("#modalBox").classList.add("uyc-edit-modal");
+ $("#modalBody").append(editorNode);editorNode.focusStart();
+}
+function preferences(){
+ closeSiteMenu();showModal("",true);$("#modalBox").classList.add("uyc-edit-modal","preferences-modal");
+ $("#modalBody").append(editor.preferences(result=>{
+  records=result;hideModal(true);render();toast("Página personalizada");
+ },hideModal));
+}
+function backupDialog(){
+ closeSiteMenu();
+ showModal('<h2>Copias de seguridad</h2><p>Guarda una copia del directorio para llevarla a otro dispositivo.</p>'
+ +'<div class="backup-block">'+icon("device")+'<strong>'+records.length+' empresas · '+store.trash().length+' en la papelera</strong><p>Incluye fichas, agenda, imágenes añadidas y preferencias. Los originales de UYC se conservan por referencia. Las claves quedan fuera de la copia.</p></div>'
+ +'<p class="backup-info">El archivo contiene información empresarial sin cifrar. Guárdalo en un lugar privado.</p>'
+ +'<div class="btn-row">'+btn("Descargar copia","export","primary")+btn("Restaurar copia","import")+'</div><input id="importFile" type="file" hidden accept=".json,application/json"><p id="backupStatus" role="status"></p>');
+ const input=$("#importFile"),message=$("#backupStatus");
+ input.onchange=async()=>{
+  const file=input.files[0],revision=store.revision;
+  if(!file)return;
+  input.value="";message.textContent="Validando la copia…";
+  try{
+   const s=await store.readBackup(file);
+   if(!message.isConnected)return;
+   const count=Object.keys(s.upserts).filter(k=>!s.deleted.includes(k)).length;
+   if(!confirm("La copia contiene "+count+" empresas en el directorio. ¿Reemplazar tus fichas, imágenes, papelera y preferencias actuales? Esta acción no cambia las claves. Descarga tu copia actual antes de continuar si necesitas conservarla.")){
+    message.textContent="Restauración cancelada.";return;
+   }
+   records=await store.restore(s,revision);hideModal(true);goHome();toast("Copia restaurada");
+  }catch(e){message.textContent=e.message}
+ };
+}
+async function exportBackup(){
+ const message=$("#backupStatus");message.textContent="Preparando tu copia…";
+ try{
+  const blob=await store.backup();
+  if(!message.isConnected)return;
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="UYC-"+new Date().toISOString().slice(0,10)+".json";
+  a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);message.textContent="Copia preparada. Revisa tus descargas.";
+ }catch(e){message.textContent=e.message}
+}
 let drawerOpen=false;
+const desktop=()=>window.matchMedia("(min-width: 1100px)").matches;
+function sidebarAction(name,symbol,action,selected=false,count=null){
+ return '<button type="button" class="menu-link '+(selected?"selected":"")+'" '+action+'>'+icon(symbol)+'<span>'+esc(name)+'</span>'+(count===null?"":'<small>'+count+'</small>')+'</button>';
+}
 function updateMenu(){
- const r=current();
- let content='<span class="menu-section-label">ESPACIO DE TRABAJO</span>'
- +'<button class="menu-link '+(!r?"selected":"")+'" data-menu-home type="button"><span class="menu-link-icon">'+icon("directory")+'</span><span>Todas las empresas</span></button>';
- if(r){
-  content+='<span class="menu-section-label">EMPRESA SELECCIONADA</span><div class="side-company"><strong>'+esc(r.nombre)+'</strong><small>'+esc(r.categoria||"Registro oficial")+'</small></div>'
-  +'<span class="menu-section-label">CONSULTAR</span>';
-  content+=menuTargets.map(([key,label])=>'<button class="menu-link '+(tab===key?"selected":"")+'" type="button" data-menu-tab="'+key+'"><span class="menu-link-icon">'+icon(key)+'</span><span>'+label+'</span>'+(tab===key?'<span class="menu-link-active"></span>':"")+'</button>').join("");
- }else{
-  content+='<span class="menu-section-label">EMPRESAS REGISTRADAS</span>';
-  content+=records.map(item=>'<button class="menu-link" type="button" data-menu-company="'+esc(item.id)+'">'+logo(item)+'<span>'+esc(item.nombre)+'</span></button>').join("");
- }
- menuLinks.innerHTML=content;
+ const dark=document.documentElement.dataset.theme==="dark",active=current(),total=records.reduce((n,r)=>n+pendingCount(r),0);
+ const emblem=store.objectURL(prefs.emblem);
+ const brand=(emblem?'<img class="custom-emblem" src="'+esc(emblem)+'" alt="">':'<span class="brand-icon" aria-hidden="true"><i></i></span>')+
+ '<span class="brand-text"><strong class="brand-wordmark">'+esc(prefs.name||"UYC")+(prefs.name?"":"<span>.</span>")+'</strong><span class="brand-suffix">'+esc(prefs.subtitle||"Archivo empresarial")+'</span></span>';
+ homeButton.innerHTML=$("#sideBrand").innerHTML=brand;
+ const nav=sidebarAction("Directorio","directory","data-menu-home",!active&&page==="home",records.length)
+ +sidebarAction("Agenda","agenda",'data-page="agenda"',!active&&page==="agenda",total);
+ const fullNav=nav+sidebarAction("Papelera","trash",'data-page="trash"',!active&&page==="trash",store.trash().length||null);
+ menuLinks.innerHTML='<span class="menu-section-label">Espacio de trabajo</span>'+fullNav
+ +(active?'<span class="menu-section-label tab-index">'+esc(active.nombre)+'</span>'+Object.keys(editor.tabNames).map(key=>sidebarAction(labelFor(key),key,'data-menu-tab="'+key+'"',tab===key)).join(""):"")
+ +'<div class="menu-section-label">Empresas'+iconBtn("Crear empresa","plus",'data-action="company-new"')+'</div>'
+ +records.map(r=>'<button class="menu-link company-jump '+(active?.id===r.id?"selected":"")+'" type="button" data-menu-company="'+esc(r.id)+'">'+logo(r)+'<span>'+esc(r.nombre)+'</span></button>').join("");
+ $("#workspaceTools").innerHTML=sidebarAction("Personalizar","palette",'data-action="personalize"')+sidebarAction("Copias de seguridad","backup",'data-action="backup"')
+ +'<div class="storage-note">'+icon("device")+'<div>Guardado local<small>Solo en este navegador</small></div></div>';
+ $("#headActions").innerHTML=iconBtn(dark?"Usar tema claro":"Usar tema oscuro",dark?"sun":"moon",'data-theme-toggle')+btn("Nueva empresa","company-new","primary");
+ mobileDock.innerHTML=nav
+ +sidebarAction("Personalizar","palette",'data-action="personalize"')+sidebarAction("Copias","backup",'data-action="backup"');
 }
 function syncNavigation(){
- menu.hidden=!drawerOpen;
- menuBackdrop.hidden=!drawerOpen;
- menu.setAttribute("aria-hidden",drawerOpen?"false":"true");
- menuToggle.setAttribute("aria-expanded",drawerOpen?"true":"false");
+ const fixed=desktop();if(fixed)drawerOpen=false;
+ const shown=fixed||drawerOpen;
+ menu.hidden=!shown;menuBackdrop.hidden=!drawerOpen;menu.setAttribute("aria-hidden",String(!shown));
+ menuToggle.setAttribute("aria-expanded",String(drawerOpen));
  document.body.classList.toggle("menu-open",drawerOpen);
- mobileDock.hidden=true;mobileDock.innerHTML="";
+ mobileDock.hidden=fixed;
 }
 function setMenuOpen(open){
- drawerOpen=!!open;
- syncNavigation();
+ drawerOpen=open;syncNavigation();
  if(drawerOpen){updateMenu();menuClose.focus()}
  else menuToggle.focus({preventScroll:true});
 }
 function closeSiteMenu(){if(drawerOpen)setMenuOpen(false)}
-
 function render(){
- const selected=current();
- document.title="UYC · "+(selected?selected.nombre:"Directorio empresarial");
+ prefs=store.preferences;
+ const selected=current(),root=document.documentElement;
+ document.title=(prefs.name||"UYC")+" · "+(selected?selected.nombre:page==="agenda"?"Agenda":page==="trash"?"Papelera":prefs.title||"Directorio empresarial");
+ const dark=prefs.theme==="dark"||(prefs.theme==="auto"&&darkQuery.matches);
+ root.dataset.theme=dark?"dark":"light";
+ root.dataset.palette=Object.hasOwn(editor.palettes,prefs.palette)?prefs.palette:"violeta";
+ root.dataset.fit=prefs.fit==="contain"?"contain":"cover";
+ $('meta[name="theme-color"]').content=dark?"#11131f":"#f6f7fc";
  document.body.classList.toggle("is-company",!!selected);
  directoryButton.hidden=!selected;
- updateMenu();
- syncNavigation();
- mount.innerHTML=selected?companyHeading(selected)+'<div class="content-in">'+({ficha:profile,imagenes:identity,redes:social,enlaces:repositories,claves:vault}[tab]||profile)(selected)+'</div>':directory();
+ updateMenu();syncNavigation();
+ const body=selected?companyHeading(selected)+'<div class="content-in">'+({ficha:profile,imagenes:identity,redes:social,enlaces:repositories,agenda,claves:vault}[tab]||profile)(selected)+'</div>':page==="home"?directory():workspacePage();
+ mount.innerHTML=(store.notice?'<p class="notice">'+esc(store.notice)+'</p>':"")+body;
 }
-function goHome(){closeSiteMenu();selectedId=null;tab="ficha";imageIndex=0;vaultValues=null;revealed.clear();render();window.scrollTo(0,0)}
+function goHome(target="home"){
+ closeSiteMenu();selectedId=null;page=["agenda","trash"].includes(target)?target:"home";tab="ficha";filter=search.value="";arranging=false;imageIndex=0;vaultValues=null;revealed.clear();render();window.scrollTo(0,0)
+}
 function openCompany(id){
  if(!records.some(r=>r.id===id))return;
  closeSiteMenu();
  if(selectedId!==id){vaultValues=null;revealed.clear();}
- selectedId=id;tab="ficha";imageIndex=0;filter="";search.value="";
+ selectedId=id;page="home";arranging=false;tab="ficha";imageIndex=0;filter="";search.value="";
  render();window.scrollTo(0,0);
 }
 function openTab(which){
@@ -444,20 +519,63 @@ async function submitVault(form){
  }catch(error){toast(error.message?.includes("clave")||error.message?.includes("contraseña")||error.message?.includes("caja")||error.message?.includes("Escribe")?error.message:"Clave incorrecta o almacenamiento no disponible")}
  finally{working=false;if(submit?.isConnected)submit.disabled=false}
 }
+
 async function copyPng(source){
  if(!officialAsset(source)){toast("Archivo no autorizado");return}
  try{
-  if(!navigator.clipboard?.write||typeof ClipboardItem==="undefined")throw Error("No compatible");
   const response=await fetch(source);
-  if(!response.ok)throw Error("Archivo no disponible");
-  const blob=await response.blob();
-  const image=blob.type==="image/png"?blob:new Blob([blob],{type:"image/png"});
-  await navigator.clipboard.write([new ClipboardItem({"image/png":image})]);
-  toast("Imagen PNG copiada");
- }catch{toast("No se pudo copiar. Usa «Descargar PNG».")}
+  if(!response.ok)throw Error();
+  let image=await response.blob();
+  if(image.type!=="image/png"){
+   const pixels=await createImageBitmap(image),canvas=document.createElement("canvas");
+   canvas.width=pixels.width;canvas.height=pixels.height;canvas.getContext("2d").drawImage(pixels,0,0);pixels.close();
+   image=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+  }
+  await navigator.clipboard.write([new ClipboardItem({"image/png":image})]);toast("Imagen copiada");
+ }catch{toast("No se pudo copiar. Puedes descargar el archivo original.")}
 }
+async function changeTask(id,key,index,text){
+ const r=records.find(r=>r.id===id);if(!r)return;
+ const draft=store.clone(r);
+ if(text){(draft.pendientes??=[]).push(text)}
+ else{
+  const [task]=draft[key].splice(index,1);
+  (draft[key==="pendientes"?"completados":"pendientes"]??=[]).push(task);
+ }
+ try{records=(await store.save(r,draft)).records;render();toast(text?"Tarea añadida":key==="pendientes"?"Tarea completada":"Tarea reabierta")}
+ catch(e){if(!text)render();toast(e.message)}
+}
+document.addEventListener("change",e=>{
+ const {task,id,index}=e.target.dataset;
+ if(task)changeTask(id,task,Number(index));
+});
+document.addEventListener("submit",e=>{
+ if(e.target.matches(".quick-task")){
+  e.preventDefault();const text=e.target.querySelector("input").value.trim();
+  if(text)changeTask(e.target.dataset.id,null,null,text);
+ }
+});
 document.addEventListener("click",async event=>{
- const el=event.target;
+ if(!ready)return;
+ const el=event.target,button=el.closest("button");
+ const d=button?.dataset;
+ if(d){
+  const r=d.id?records.find(r=>r.id===d.id):current();
+  if(d.page){goHome(d.page);return}
+  if(d.edit&&r){openEditor(r,{section:d.edit,target:d.target,index:Number(d.index)});return}
+  if(d.view||"themeToggle" in d){
+   try{records=await store.settings(d.view?{view:d.view}:{theme:document.documentElement.dataset.theme==="dark"?"light":"dark"});render()}catch(e){toast(e.message)}
+   return;
+  }
+  if(d.order||d.recover||d.purge){
+   try{
+    if(d.purge&&!confirm("¿Eliminar esta empresa y sus imágenes locales de forma definitiva? Las claves se conservan aparte. Esta acción no se puede deshacer."))return;
+    records=await store.modify(d.id||d.recover||d.purge,d.order||(d.purge?"purge":"restore"));render();
+    if(!d.order)toast(d.purge?"Empresa eliminada":"Empresa restaurada");
+   }catch(e){toast(e.message)}
+   return;
+  }
+ }
  const menuHome=el.closest("[data-menu-home]");if(menuHome){goHome();return}
  const menuTab=el.closest("[data-menu-tab]");if(menuTab){openTab(menuTab.dataset.menuTab);return}
  const menuCompany=el.closest("[data-menu-company]");if(menuCompany){openCompany(menuCompany.dataset.menuCompany);return}
@@ -478,7 +596,7 @@ document.addEventListener("click",async event=>{
   const source=preview.dataset.preview;
   if(!officialAsset(source))return;
   const a=allAssets(current()).find(x=>x.src===source);
-  showModal('<h2>'+esc(a.nombre)+'</h2><p>Visualización del archivo original. La descarga conserva el PNG sin alteraciones.</p><figure><img src="'+esc(a.src)+'" alt="'+esc(a.nombre)+'" draggable="false"></figure><div class="btn-row" style="margin-top:14px"><a href="'+esc(a.src)+'" class="btn primary" download="'+esc(a.archivo)+'">Descargar PNG</a></div>',true);
+  showModal('<h2>'+esc(a.nombre)+'</h2><p>Visualización del archivo original. La descarga conserva el archivo original.</p><figure><img src="'+esc(a.src)+'" alt="'+esc(a.nombre)+'" draggable="false"></figure><div class="btn-row" style="margin-top:14px"><a href="'+esc(a.src)+'" class="btn primary" download="'+esc(a.archivo)+'">Descargar '+esc(a.format)+'</a></div>',true);
   return;
  }
  const png=el.closest("[data-copy-png]");if(png){copyPng(png.dataset.copyPng);return}
@@ -495,23 +613,17 @@ document.addEventListener("click",async event=>{
  if(secretCopy){const value=vaultValues?.[secretCopy.dataset.secretCopy];value?writeText(value):toast("Contraseña no registrada");return}
  const action=el.closest("[data-action]");if(!action)return;
  switch(action.dataset.action){
- case "company-new":
- case "company-edit":{
-  if(!window.UYC_EDITOR){toast("El editor no está disponible. Recarga la página.");return}
-  const original=action.dataset.action==="company-edit"?current():null;
-  if(action.dataset.action==="company-edit"&&!original)return;
-  closeSiteMenu();showModal("",true);$("#modalBox").classList.add("uyc-edit-modal");
-  $("#modalBody").append(window.UYC_EDITOR.form(original,result=>{
-   records=result.records;hideModal();openCompany(result.id);toast("Información guardada en este navegador");
-  },hideModal));
-  $("#modalBody input")?.focus();break;
- }
+ case "company-new":openEditor(null);break;
+ case "company-edit":if(current())openEditor(current(),{section:({imagenes:"media",redes:"social",enlaces:"links",agenda:"agenda",claves:"security"})[tab]||"general"});break;
  case "company-delete":{
-  const r=current();if(!r||!window.UYC_EDITOR)return;
-  if(!confirm("¿Eliminar «"+r.nombre+"» de UYC en este navegador? Sus datos desaparecerán de tu directorio local. La caja fuerte cifrada no se borrará."))return;
-  try{records=window.UYC_EDITOR.remove(r.id);goHome();toast("Empresa eliminada del directorio local")}catch(e){toast(e.message)}break;
+  const r=current();if(!r||!confirm("¿Mover «"+r.nombre+"» a la papelera de este navegador? Podrás restaurarla después."))return;
+  try{records=await store.modify(r.id,"delete");goHome();toast("Empresa en la papelera")}catch(e){toast(e.message)}break;
  }
- case "scroll-directory":$("#directoryList")?.scrollIntoView({behavior:"smooth",block:"start"});break;
+ case "personalize":preferences();break;
+ case "backup":backupDialog();break;
+ case "export":exportBackup();break;
+ case "import":$("#importFile").click();break;
+ case "order":arranging=!arranging;render();break;
  case "vault-start":if(!crypto?.subtle){toast("Cifrado no disponible");return}showModal(vaultForm(!hasVault()));break;
  case "vault-edit":if(vaultValues)showModal(editForm());break;
  case "vault-lock":vaultValues=null;revealed.clear();render();toast("Caja fuerte bloqueada");break;
@@ -521,7 +633,7 @@ document.addEventListener("click",async event=>{
   catch{toast("No se pudo eliminar el almacenamiento local")}break;
  case "modal-close":hideModal();break;
  case "retry-image":{
-  const img=$("#assetVisual img");if(img){img.dataset.failed="";$("#assetVisual")?.classList.remove("broken");img.src=img.dataset.originalSrc+"?r="+Date.now()}break;
+  const img=$("#assetVisual img");if(img){img.dataset.failed="";$("#assetVisual")?.classList.remove("broken");img.src=img.dataset.originalSrc+(img.dataset.originalSrc.startsWith("blob:")?"":"?r="+Date.now())}break;
  }
  }
 });
@@ -534,12 +646,28 @@ menuToggle.addEventListener("click",()=>setMenuOpen(!drawerOpen));
 menuClose.addEventListener("click",closeSiteMenu);
 menuBackdrop.addEventListener("click",closeSiteMenu);
 window.addEventListener?.("resize",syncNavigation);
-window.addEventListener("storage", e=>{if(e.key==="uyc:records:manual:v1"||e.key===null){records=window.UYC_EDITOR.records();if(selectedId&&!current())goHome();else render()}});
-search.addEventListener("input",e=>{filter=e.target.value;selectedId=null;vaultValues=null;tab="ficha";render()});
+window.addEventListener("storage",async e=>{
+ if(e.key===store.signal||e.key===null)try{
+  if(await store.refresh()){
+   records=store.records();vaultValues=null;revealed.clear();
+   if(selectedId&&!current())goHome();else render();
+   if($(".uyc-editor"))toast("Hay cambios en otra pestaña. Reabre la ficha antes de guardar.");
+  }
+ }catch{toast("No se pudo actualizar el directorio.")}
+});
+window.addEventListener("beforeunload",e=>{if($(".uyc-editor")?.dirty){e.preventDefault();e.returnValue=""}});
+darkQuery.addEventListener?.("change",()=>{if(prefs.theme==="auto")render()});
+search.addEventListener("input",e=>{filter=e.target.value;selectedId=null;arranging=false;page="home";vaultValues=null;revealed.clear();tab="ficha";render()});
 $("#closeModal").addEventListener("click",hideModal);
 $("#modalCover").addEventListener("click",e=>{if(e.target.id==="modalCover")hideModal()});
 document.addEventListener("keydown",e=>{
  if(e.key==="Escape"){hideModal();closeSiteMenu();}
+ else if(e.key==="Tab"&&(!$("#modalCover").hidden||drawerOpen)){
+  const area=drawerOpen?menu:$("#modalBox"),focusable=[...area.querySelectorAll("button,input,textarea,select,a[href]")].filter(x=>!x.disabled&&x.getClientRects().length);
+  const first=focusable[0],last=focusable.at(-1);
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}
+  if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}
+ }
  else if(tab==="imagenes"&&current()&&["ArrowLeft","ArrowRight"].includes(e.key)&&!e.target.closest("input,textarea,select")&&$("#modalCover").hidden){
   const n=allAssets(current()).length;if(!n)return;
   imageIndex=(imageIndex+(e.key==="ArrowRight"?1:-1)+n)%n;render();
@@ -584,5 +712,5 @@ document.addEventListener("touchmove",e=>{if(e.touches?.length>1)e.preventDefaul
 document.addEventListener("keydown",e=>{
  if((e.ctrlKey||e.metaKey)&&["=","+","-","0"].includes(e.key))e.preventDefault();
 },{capture:true});
-render();
+store.init().then(()=>{records=store.records();ready=true;render()}).catch(()=>{mount.textContent="No se pudo abrir el directorio. Recarga la página."});
 })();
