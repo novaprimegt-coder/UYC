@@ -10,6 +10,12 @@ Guarda el enlace directo anterior. Antes de escribir credenciales, comprueba que
 
 **Copias de seguridad → Traer datos del enlace anterior** permite recuperar las ediciones locales y las cajas fuertes cifradas desde el navegador que usabas antes del cambio. Confirma la transferencia en las dos ventanas. La copia anterior se conserva.
 
+## Edición de las empresas
+
+Pulsa el lápiz junto a un dato de la ficha para editarlo. En las listas se abre la fila elegida. En **Logos**, selecciona la imagen y toca el lápiz de su nombre, descripción o nombre de descarga. Reemplaza el archivo para cambiar su formato y resolución.
+
+En **Editar información** también puedes llenar campos vacíos y añadir, ordenar o retirar elementos. El nombre de la empresa es obligatorio. El código visible se puede cambiar sin alterar el identificador interno de la empresa, sus enlaces en UYC ni la asociación de las contraseñas.
+
 ## Editor y navegación en UYC 10
 
 En el teléfono, toca el nombre de la sección o el icono de cuadrícula del editor. Elige un apartado para cambiar de sección sin perder el borrador. En computadora, utiliza el menú lateral. Los formularios de estado y verificación se abren dentro del panel.
@@ -40,6 +46,6 @@ UYC guarda cada cambio en el servidor privado. GitHub Actions revisa periódicam
 ## Mantenimiento
 
 - El sitio de acceso privado se despliega desde la cuenta de Vercel del propietario mediante una publicación separada. Los cambios de GitHub no se despliegan automáticamente en ese sitio.
-- `uyc-v8.enc` contiene el paquete de código y las fichas base de esta versión protegidos mediante AES-256-GCM. `uyc-v9.enc` contiene la actualización cifrada del guardado automático con datos asociados `UYC/9/source`. `uyc-v91.enc` contiene la plantilla de credenciales con datos asociados `UYC/9.1/source`. `uyc-v10.enc` contiene la interfaz, la página de acceso y las fuentes DM Sans y Manrope con sus licencias. Sus datos asociados son `UYC/10/source`. Al recuperar el paquete, decodifica los archivos terminados en `.woff2.base64` a `.woff2`. Ninguno de los paquetes contiene credenciales ni claves de descifrado. Cada paquete se guarda como una cabecera seguida de base64 con IV de 12 bytes, contenido cifrado y etiqueta de 16 bytes. Para la versión 8 los datos asociados son `UYC/8/source`. El contenido descifrado es JSON comprimido con gzip. Conserva las variables de producción de Vercel y el acceso administrativo al proyecto.
+- `uyc-v8.enc` contiene el paquete de código y las fichas base de esta versión protegidos mediante AES-256-GCM. `uyc-v9.enc` contiene la actualización cifrada del guardado automático con datos asociados `UYC/9/source`. `uyc-v91.enc` contiene la plantilla de credenciales con datos asociados `UYC/9.1/source`. `uyc-v10.enc` contiene la interfaz, la página de acceso y las fuentes DM Sans y Manrope con sus licencias. Sus datos asociados son `UYC/10/source`. Al recuperar el paquete, decodifica los archivos terminados en `.woff2.base64` a `.woff2`. `uyc-v101.enc` contiene la edición por campo con datos asociados `UYC/10.1/source`. Ninguno de los paquetes contiene credenciales ni claves de descifrado. Cada paquete se guarda como una cabecera seguida de base64 con IV de 12 bytes, contenido cifrado y etiqueta de 16 bytes. Para la versión 8 los datos asociados son `UYC/8/source`. El contenido descifrado es JSON comprimido con gzip. Conserva las variables de producción de Vercel y el acceso administrativo al proyecto.
 - Los originales visuales y el historial anterior del repositorio siguen siendo públicos. Nunca subas claves, códigos, tokens o copias sin cifrar.
 - La autorización de una cuenta en UYC es independiente de los permisos para administrar el repositorio de GitHub y el proyecto de Vercel.
