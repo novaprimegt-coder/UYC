@@ -19,6 +19,10 @@ Entra desde el navegador donde hiciste tus cambios. La primera vez, UYC revisa l
 - Si dos dispositivos modifican el mismo dato de formas distintas, el panel te permite revisar las versiones y descargar la copia local antes de elegir.
 - Las cajas fuertes de cada empresa permanecen en el dispositivo. Si descargas un respaldo JSON manual, protege el archivo porque contiene información empresarial sin cifrar.
 
+## Copia adicional en GitHub
+
+UYC guarda cada cambio en el servidor privado. GitHub Actions revisa periódicamente si hay una versión nueva y copia los datos cifrados a la rama `uyc-datos`. El repositorio es público. Las claves de las fichas nunca se incluyen en esta copia. El estado **Guardado** corresponde al servidor privado. La copia de GitHub puede llegar más tarde.
+
 ## Mantenimiento
 
 - El sitio de acceso privado se despliega desde la cuenta de Vercel del propietario mediante una publicación separada. Los cambios de GitHub no se despliegan automáticamente en ese sitio.
