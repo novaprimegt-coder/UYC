@@ -1,0 +1,83 @@
+name: Respaldo cifrado de UYC
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/respaldo.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+permissions:
+  contents: write
+  id-token: write
+concurrency:
+  group: respaldo-uyc
+  cancel-in-progress: false
+jobs:
+  copia:
+    if: github.repository == 'novaprimegt-coder/UYC' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Guardar únicamente cambios cifrados en uyc-datos
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import {createHash} from 'node:crypto';
+          const env=process.env;
+          const target="https://uyc-acceso.vercel.app/api/respaldo";
+          const root="https://api.github.com/repos/novaprimegt-coder/UYC";
+          const check=(v,msg)=>{if(!v)throw Error(msg)};
+          const valid=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+          async function request(url,token,method="GET",data){
+            const response=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(30000),method,headers:{Authorization:"Bearer "+token,Accept:"application/json","Content-Type":"application/json"},body:data?JSON.stringify(data):undefined});
+            check(response.ok,"Solicitud rechazada ("+response.status+")");
+            return response;
+          }
+          const git=async(path,method,data)=>(await request(root+path,env.GH_TOKEN,method,data)).json();
+          let auth,expires=0;
+          async function fetchData(path){
+            if(Date.now()>expires){
+              const url=new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
+              url.searchParams.set("audience",target);
+              auth=(await (await request(url,env.ACTIONS_ID_TOKEN_REQUEST_TOKEN)).json()).value;
+              check(auth,"Falta la identidad de GitHub");
+              console.log("::add-mask::"+auth);
+              expires=Date.now()+150000;
+            }
+            return request(target+path,auth);
+          }
+          const response=await fetchData("");
+          if(response.status===204){console.log("Directorio sin cambios pendientes.");process.exit(0)}
+          const {id,parts}=await response.json();
+          check(valid(id)&&Array.isArray(parts)&&parts.every(valid)&&parts.length<=4096,"Índice inválido");
+          const branch=(await git("/branches/uyc-datos")).commit;
+          const base=branch.commit.tree.sha;
+          const entries=await git("/git/trees/"+base+"?recursive=1");
+          check(!entries.truncated,"Árbol incompleto");
+          const known=new Map(entries.tree.map(x=>[x.path,x.sha]));
+          const changes=[];
+          const prefix="copias/";
+          const indexPath=prefix+"directorio.json";
+          const index=JSON.stringify({format:"UYC9",id,parts})+"\n";
+          const blobId=bytes=>createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");
+          if(known.get(indexPath)===blobId(Buffer.from(index))&&[id,...parts].every(k=>known.has(prefix+k+".enc"))){
+            console.log("La copia está al día.");process.exit(0)
+          }
+          for(const part of new Set([id,...parts])){
+            const path=prefix+part+".enc";
+            if(known.has(path))continue;
+            const bytes=Buffer.from(await (await fetchData("?part="+part)).arrayBuffer());
+            check(createHash("sha256").update(bytes).digest("hex")===part,"Bloque incompleto");
+            const blob=await git("/git/blobs","POST",{encoding:"base64",content:bytes.toString("base64")});
+            check(blob.sha===blobId(bytes),"No se pudo confirmar un bloque");
+            changes.push({path,mode:"100644",type:"blob",sha:blob.sha});
+          }
+          changes.push({path:indexPath,mode:"100644",type:"blob",content:index});
+          const tree=await git("/git/trees","POST",{base_tree:base,tree:changes});
+          const commit=await git("/git/commits","POST",{tree:tree.sha,parents:[branch.sha],message:"UYC · Copia automática cifrada"});
+          const ref=await git("/git/refs/heads/uyc-datos","PATCH",{sha:commit.sha,force:false});
+          check(ref.object.sha===commit.sha,"No se pudo confirmar el respaldo");
+          console.log("Copia cifrada guardada.");
+          NODE
