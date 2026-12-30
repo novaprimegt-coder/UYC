@@ -10,6 +10,14 @@ Guarda el enlace directo anterior. Antes de escribir credenciales, comprueba que
 
 **Copias de seguridad → Traer datos del enlace anterior** permite recuperar las ediciones locales y las cajas fuertes cifradas desde el navegador que usabas antes del cambio. Confirma la transferencia en las dos ventanas. La copia anterior se conserva.
 
+## Credenciales de empresas nuevas
+
+En **Nueva empresa**, escribe el nombre y abre **Credenciales**. Cada empresa empieza con 12 espacios pendientes para cuentas de servicios y redes sociales. Puedes dejar campos vacíos, añadir otros accesos o quitar los que no uses. UYC prepara los formularios sin dar de alta cuentas en servicios externos.
+
+Tras guardar la empresa, abre **Claves → Editar accesos** para completar los datos más adelante. Los correos principal y de soporte también se actualizan en **Contacto y soporte**. Las fichas anteriores conservan su caja fuerte original.
+
+Solo cuando registres una contraseña tendrás que protegerla con la clave maestra local de esa empresa. El usuario, correo, enlace y estado de verificación forman parte de la ficha. Las contraseñas se guardan cifradas únicamente en el navegador. No se recuperan al cambiar de dispositivo o borrar los datos del sitio. Evita escribirlas en las notas.
+
 ## Guardado automático
 
 Entra desde el navegador donde hiciste tus cambios. La primera vez, UYC revisa las ediciones que guardaste en ese navegador y las envía al almacén privado con tu sesión habitual. Puedes continuar trabajando mientras se cifra la copia. No tienes que conectar GitHub ni crear un token o una frase de sincronización.
@@ -26,6 +34,6 @@ UYC guarda cada cambio en el servidor privado. GitHub Actions revisa periódicam
 ## Mantenimiento
 
 - El sitio de acceso privado se despliega desde la cuenta de Vercel del propietario mediante una publicación separada. Los cambios de GitHub no se despliegan automáticamente en ese sitio.
-- `uyc-v8.enc` contiene el paquete de código y las fichas base de esta versión protegidos mediante AES-256-GCM. `uyc-v9.enc` contiene la actualización cifrada del guardado automático con datos asociados `UYC/9/source`. Ninguno de los paquetes contiene credenciales ni claves de descifrado. Cada paquete se guarda como una cabecera seguida de base64 con IV de 12 bytes, contenido cifrado y etiqueta de 16 bytes. Para la versión 8 los datos asociados son `UYC/8/source`. El contenido descifrado es JSON comprimido con gzip. Conserva las variables de producción de Vercel y el acceso administrativo al proyecto.
+- `uyc-v8.enc` contiene el paquete de código y las fichas base de esta versión protegidos mediante AES-256-GCM. `uyc-v9.enc` contiene la actualización cifrada del guardado automático con datos asociados `UYC/9/source`. `uyc-v91.enc` contiene la plantilla de credenciales con datos asociados `UYC/9.1/source`. Ninguno de los paquetes contiene credenciales ni claves de descifrado. Cada paquete se guarda como una cabecera seguida de base64 con IV de 12 bytes, contenido cifrado y etiqueta de 16 bytes. Para la versión 8 los datos asociados son `UYC/8/source`. El contenido descifrado es JSON comprimido con gzip. Conserva las variables de producción de Vercel y el acceso administrativo al proyecto.
 - Los originales visuales y el historial anterior del repositorio siguen siendo públicos. Nunca subas claves, códigos, tokens o copias sin cifrar.
 - La autorización de una cuenta en UYC es independiente de los permisos para administrar el repositorio de GitHub y el proyecto de Vercel.
