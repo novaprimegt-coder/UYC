@@ -2,7 +2,7 @@ name: Respaldo cifrado de UYC
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/respaldo.yml']
+    paths: ['.github/workflows/respaldo.yml', 'uyc-v9.enc']
   workflow_dispatch:
   schedule:
     - cron: '7,22,37,52 * * * *'
